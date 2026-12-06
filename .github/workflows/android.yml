@@ -52,7 +52,7 @@ jobs:
         env:
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
           UPLOAD_KEY_ALIAS: upload
-          VERSION_NAME: '1.4.0'
+          VERSION_NAME: '1.4.1'
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))   # moet bij elke versie hoger worden
           gradle --no-daemon bundleRelease assembleRelease

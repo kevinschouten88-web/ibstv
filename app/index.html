@@ -839,6 +839,56 @@ body.pip #stillBox,body.pip #tracks,body.pip #resumeBox,body.pip #castSheet,body
 body.pip #stage{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;aspect-ratio:auto!important;border-radius:0!important;z-index:100!important;opacity:1!important;box-shadow:none!important}
 body.pip #stage video{object-fit:contain}
 
+
+/* ================= Home en groepen op de pc ================= */
+body:not(.tv) #rail [data-view="home"]{display:flex}
+body:not(.phone) .gbar{width:auto}
+body:not(.phone) .gbtn{flex:none;min-width:320px;max-width:520px;padding:11px 16px 11px 14px;cursor:pointer}
+body:not(.phone) .gbtn:hover{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07))}
+body.has-gbar:not(.phone) #cats{overflow:visible;padding:2px}
+body.has-gbar:not(.phone) .cnav{display:none!important}
+/* Op een film- of seriepagina geen groepenbalk; de samenvatting staat al bovenaan */
+body:not(.phone):not(.tv):has(#list.eps) #catbar{display:none}
+body:not(.phone):not(.tv) #list.mdetail .mplot{display:none}
+body:not(.phone) #gdrawer .gpanel{width:400px;padding-top:28px}
+body:not(.phone) .gi{cursor:pointer}
+body:not(.phone) .gi:hover{background:rgba(255,255,255,.07);color:#fff}
+body:not(.phone) .gi.on:hover{background:rgba(150,134,255,.22)}
+body:not(.phone).v-home main{padding-top:84px}
+body:not(.phone) #list.home,body:not(.phone) #list.grows{padding-right:6px}
+body:not(.phone) .hgreet{margin:0 2px 22px}
+body:not(.phone) .hgreet h1{font-size:46px}
+body:not(.phone) .hgreet .hclock{display:none}
+body:not(.phone) .hfeat{min-height:300px;padding:30px;max-width:1100px}
+body:not(.phone) .hfeat h2{font-size:44px;max-width:60%}
+body:not(.phone) .hfeat .hpst{width:150px;right:30px;top:30px;border-radius:18px}
+body:not(.phone) .hfeat .hlogo{max-width:160px;max-height:90px;right:30px;top:30px}
+body:not(.phone) .hfeat .hbar{max-width:520px}
+body:not(.phone) .hfeat .btn{padding:13px 22px;font-size:15px}
+body:not(.phone) .hsec{margin-top:32px}
+body:not(.phone) .hhead{justify-content:flex-start;gap:14px}
+body:not(.phone) .hhead h3{font-size:24px}
+body:not(.phone) .hrow{margin:0;padding:4px 2px 10px;gap:16px;scroll-snap-type:none}
+body:not(.phone) .hch{width:230px;min-height:140px;padding:16px;border-radius:22px}
+body:not(.phone) .hch:hover,body:not(.phone) .hpo:hover .poster{transform:translateY(-3px)}
+body:not(.phone) .hch,body:not(.phone) .hpo .poster{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+body:not(.phone) .hch .hn{font-size:15px}
+body:not(.phone) .hpo{width:160px}
+body:not(.phone) .hpo .ht2{font-size:13px}
+body:not(.phone) .hgo{max-width:760px;gap:14px}
+body:not(.phone) .hgo button{padding:20px;cursor:pointer}
+body:not(.phone) .hgo button:hover{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07))}
+body:not(.phone) .hhead .hmore{cursor:pointer}
+body:not(.phone) .hsec{position:relative}
+.hnav{display:none}
+body:not(.phone) .hnav{display:grid;position:absolute;z-index:3;top:calc(50% + 4px);width:44px;height:44px;margin-top:-22px;border-radius:50%;place-items:center;color:#fff;cursor:pointer;
+  background:var(--glass-deep);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--edge),0 10px 26px -8px rgba(0,0,0,.8);opacity:0;transition:opacity .2s,background .2s}
+body:not(.phone) .hnav svg{width:20px;height:20px}
+body:not(.phone) .hnav.l{left:-8px}
+body:not(.phone) .hnav.r{right:-2px}
+body:not(.phone) .hsec:hover .hnav.can{opacity:1}
+body:not(.phone) .hnav:hover{background:rgba(255,255,255,.24)}
+
 /* Telefoon dwars: alleen de speler, de rest blijft staand */
 @media (orientation:landscape){
   body.phone{--tabh:58px;--top:calc(var(--sat) + 52px)}
@@ -1076,7 +1126,7 @@ function startApp(){
   const last = SET.autoLast ? load('last', null) : null;
   let lastItem = null;
   if(last){ lastItem = S.live.find(x => x.id === last.id); if(lastItem && !groupLocked('live', lastItem.cat)) S.cat.live = lastItem.cat; else lastItem = null; }
-  if(PHONE){ setView('home'); return; }
+  if(!TV){ setView('home'); return; }
   setView('live');
   if(lastItem){ S.zapList = S.live.filter(x => x.cat === lastItem.cat); playItem(lastItem); const i = S.items.indexOf(lastItem); if(i >= 0) select(i); }
   else showIdleInfo();
@@ -1146,6 +1196,25 @@ function homeView(){
   // Films en series nog niet binnen: zodra ze er zijn, het scherm aanvullen
   if(!S.movies || !S.series) Promise.all([ensure('movie', true), ensure('series', true)]).then(() => { if(S.view === 'home' && $('#list').scrollTop < 10) homeView(); });
 }
+document.addEventListener('wheel', e => {
+  const r = e.target.closest && e.target.closest('.hrow'); if(!r || PHONE || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if(e.shiftKey && r.scrollWidth > r.clientWidth){ r.scrollLeft += e.deltaY; e.preventDefault(); }
+}, {passive: false});
+// Pijlen om de rijen met de muis opzij te schuiven
+function rowArrows(){
+  if(PHONE || TV) return;
+  $('#list').querySelectorAll('.hsec:not(.hasnav)').forEach(sec => {
+    const row = sec.querySelector('.hrow'); if(!row) return;
+    sec.classList.add('hasnav');
+    sec.insertAdjacentHTML('beforeend', '<button class="hnav l" type="button" aria-label="Naar links"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="hnav r" type="button" aria-label="Naar rechts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>');
+    const l = sec.querySelector('.hnav.l'), r = sec.querySelector('.hnav.r');
+    const upd = () => { l.classList.toggle('can', row.scrollLeft > 4); r.classList.toggle('can', row.scrollLeft < row.scrollWidth - row.clientWidth - 4); };
+    row.addEventListener('scroll', upd, {passive: true}); upd();
+    const go = d => e => { e.stopPropagation(); row.scrollBy({left: d * row.clientWidth * .8, behavior: 'smooth'}); };
+    l.addEventListener('click', go(-1)); r.addEventListener('click', go(1));
+  });
+}
+new MutationObserver(() => rowArrows()).observe($('#list'), {childList: true});
 function paintHome(id){
   $('#list').querySelectorAll(`.hch[data-id="${id}"]`).forEach(el => {
     const {now} = cur(id); el.querySelector('.hn').textContent = now ? now.t : '';
@@ -1299,7 +1368,7 @@ async function openMovie(it){
     const grp = (S.movieCats || []).find(c => String(c.category_id) === String(it.cat));
     L.innerHTML = `<div class="ephead"><button class="back">${CHEV}${back}</button><h2>${esc(it.name)}</h2></div>
       <div class="mdet">
-        ${x.plot ? `<div class="mcard"><h3>Over deze film</h3><p>${esc(x.plot)}</p></div>` : (S.vodInfo.has(it.id) ? '' : '<div class="mcard"><p>Informatie laden…</p></div>')}
+        ${x.plot ? `<div class="mcard mplot"><h3>Over deze film</h3><p>${esc(x.plot)}</p></div>` : (S.vodInfo.has(it.id) ? '' : '<div class="mcard"><p>Informatie laden…</p></div>')}
         ${facts.length ? `<div class="mcard"><dl class="mfacts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>` : ''}
         ${more.length ? `<section class="hsec"><div class="hhead"><h3>Meer uit ${esc(grp ? grp.category_name : 'deze groep')}</h3></div>
           <div class="hrow">${more.map(m => hPoster(m, (H.push(m), H.length - 1))).join('')}</div></section>` : ''}
@@ -1609,7 +1678,7 @@ function catView(kind){
   }
   const lockedIds = new Set(entries.filter(e => e.lock).map(e => e.id));
   const visibleAll = () => items.filter(x => (S.unlocked || !lockedIds.has(x.cat)) && !SET.hidden.includes(kind + ':' + x.cat));
-  if(PHONE){
+  if(!TV){
     // Mijn groepen bovenaan de lade
     const mine = kind === 'live'
       ? [{id: '__recent', name: 'Laatst gekeken', icon: 'hist', count: recentLive().length},
@@ -1625,7 +1694,7 @@ function catView(kind){
   }
   const pick = id => {
     S.cat[kind] = id; store('cat.' + kind, id); S.seriesOpen = null;
-    if(PHONE && id === '__all' && kind !== 'live'){ S.reload = () => showGroupRows(kind, entries, visibleAll(), pick); S.reload(); return; }
+    if(!TV && id === '__all' && kind !== 'live'){ S.reload = () => showGroupRows(kind, entries, visibleAll(), pick); S.reload(); return; }
     const newest = a => a.slice().sort((x, y) => (y.added || 0) - (x.added || 0));
     const list = id === '__all' ? visibleAll()
       : id === '__recent' ? recentLive()
@@ -1644,8 +1713,8 @@ function catView(kind){
       : () => showItems(kind, sortItems(kind, list), 'Deze groep is leeg.', {header: sortBar(kind)});
     S.reload();
   };
-  if(entries.find(e => e.id === cur)?.lock && !S.unlocked){ if(PHONE) groupBar(kind, entries, '', pick); else renderCats(entries, '', pick); listLoading('Deze groep is vergrendeld. Kies een groep om verder te gaan.'); showIdleInfo(); return; }
-  if(PHONE) groupBar(kind, entries, cur, pick); else renderCats(entries, cur, pick);
+  if(entries.find(e => e.id === cur)?.lock && !S.unlocked){ if(!TV) groupBar(kind, entries, '', pick); else renderCats(entries, '', pick); listLoading('Deze groep is vergrendeld. Kies een groep om verder te gaan.'); showIdleInfo(); return; }
+  if(!TV) groupBar(kind, entries, cur, pick); else renderCats(entries, cur, pick);
   pick(cur);
 }
 
