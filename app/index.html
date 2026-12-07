@@ -540,6 +540,14 @@ body.phone #catbar{margin:0 calc(-1 * var(--pad))}
 body.phone #cats{padding:2px var(--pad) 4px;gap:8px;scroll-behavior:auto;scroll-padding:0 var(--pad)}
 body.phone .cat{padding:8px 14px;font-size:13.5px}
 body.phone .search{width:100%}
+/* Zoeken op de telefoon: zoekbalk met daaronder een vaste balk Zenders / Films / Series */
+body.phone.v-search #cats{flex-direction:column;align-items:stretch;overflow:visible;gap:10px}
+body.phone.v-search #qcats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+body.phone.v-search #qcats:empty{display:none}
+body.phone.v-search #qcats .cat{justify-content:center;padding:9px 6px;min-width:0}
+body.phone.v-search .cnav{display:none!important}
+/* Knijpen in volledig scherm: beeld vullen */
+body.full.fill #stage video{object-fit:cover}
 
 /* Zenders: een kolom compacte rijen */
 body.phone #list.rows{grid-template-columns:1fr;gap:8px}
@@ -3211,7 +3219,19 @@ function updateBg(){
   natLayout(); liveUi(); castUi(); hostPlaying();
 }
 // Telefoon-app: het beeld van de ingebouwde speler in het venster bovenin plaatsen
+let FILL = (() => { try{ return localStorage.getItem('ibs.fill') === '1'; }catch(e){ return false; } })();
+function applyFill(){
+  document.body.classList.toggle('fill', FILL);
+  try{ window.IBSPlayer && IBSPlayer.setFill && IBSPlayer.setFill(FILL); }catch(e){}
+}
+function setFill(on){
+  if(FILL === on) return;
+  FILL = on; try{ localStorage.setItem('ibs.fill', on ? '1' : '0'); }catch(e){}
+  applyFill(); showMsg(on ? 'Beeld vult het scherm' : 'Hele beeld', 1400);
+}
+applyFill();
 function natLayout(){
+  applyFill();
   const B = $('#bg'), H = $('#shade');
   let clip = '';
   if(PB.nat && window.IBSPlayer && IBSPlayer.layout){
@@ -3462,6 +3482,17 @@ document.addEventListener('mousemove', () => { if(!PHONE && document.body.classL
     clearTimeout(O._sw); O._sw = setTimeout(() => O.classList.remove('swl', 'swr'), 320);
     osdShow();
   }, {passive: true});
+  // Knijpen: twee vingers uit elkaar = scherm vullen, naar elkaar toe = hele beeld
+  let pd = 0, pinched = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  stage.addEventListener('touchstart', e => { if(e.touches.length === 2){ pd = dist(e.touches); st = 0; } }, {passive: true});
+  stage.addEventListener('touchmove', e => {
+    if(e.touches.length !== 2 || !pd || !document.body.classList.contains('full')) return;
+    const r = dist(e.touches) / pd;
+    if(r > 1.2){ setFill(true); pd = 0; pinched = Date.now(); swiped = pinched; }
+    else if(r < .83){ setFill(false); pd = 0; pinched = Date.now(); swiped = pinched; }
+  }, {passive: true});
+  stage.addEventListener('touchend', e => { if(e.touches.length < 2) pd = 0; }, {passive: true});
   // De tik na een veeg niet ook als tik tellen
   stage.addEventListener('click', e => { if(Date.now() - swiped < 400){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();

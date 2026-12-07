@@ -82,14 +82,17 @@ public final class NativePlayer {
     private void fit() {
         View parent = (View) surface.getParent();
         if (parent == null || width <= 0 || height <= 0) return;
-        int pw = parent.getWidth(), ph = parent.getHeight();
+        // Alleen de ruimte binnen de rand telt (de rand is er voor de statusbalk en de navigatiebalk)
+        int pw = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+        int ph = parent.getHeight() - parent.getPaddingTop() - parent.getPaddingBottom();
         if (pw <= 0 || ph <= 0) return;
         float bx = 0, by = 0, bw = pw, bh = ph;
         if (boxW > 0 && boxH > 0 && boxVw > 0) {
             float k = pw / boxVw;
             bx = boxX * k; by = boxY * k; bw = boxW * k; bh = boxH * k;
         }
-        float scale = Math.min(bw / (float) width, bh / (float) height);
+        boolean full = !(boxW > 0 && boxH > 0);
+        float scale = fill && full ? Math.max(bw / (float) width, bh / (float) height) : Math.min(bw / (float) width, bh / (float) height);
         int w = Math.round(width * scale), h = Math.round(height * scale);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT);
         lp.leftMargin = Math.round(bx + (bw - w) / 2f);
@@ -278,6 +281,13 @@ public final class NativePlayer {
             surface.setVisibility(View.GONE);
         } });
     }
+    private volatile boolean fill = false;
+    /** Volledig scherm vullen (knijpen): randen van het beeld vallen dan weg. */
+    @JavascriptInterface public void setFill(final boolean on) {
+        ui(new Runnable() { public void run() { if (fill != on) { fill = on; fit(); } } });
+    }
+    /** Na draaien of een andere rand opnieuw passen. */
+    public void refit() { ui(new Runnable() { public void run() { fit(); } }); }
     /** Telefoon: beeld in een rechthoek van de pagina (CSS-pixels). Breedte 0 = hele scherm. */
     @JavascriptInterface public void layout(final double x, final double y, final double w, final double h, final double vw) {
         ui(new Runnable() { public void run() {

@@ -48,11 +48,13 @@ public class MainActivity extends Activity {
     private WebView web;
     private NativePlayer player;
     private boolean tv;
-    static final String VERSION = "1.4.1";
+    static final String VERSION = "1.4.2";
     private CastBridge cast;
     // Beeld in beeld: speelt er iets, en in welke verhouding?
     private volatile boolean playing;
     private volatile int vidW = 16, vidH = 9;
+    private FrameLayout root;
+    private boolean immersiveOn = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -117,13 +119,15 @@ public class MainActivity extends Activity {
         });
 
         // Onder de WebView: het beeld van de ingebouwde speler van de tv.
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(tv ? Color.BLACK : Color.rgb(8, 11, 24));
         if (!tv) {
             // Android 15+ tekent apps tot in de randen: ruimte houden voor de statusbalk, navigatiebalk en het toetsenbord.
             root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @SuppressWarnings("deprecation")
                 public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                    // Volledig scherm: het beeld mag tot in alle randen (ook langs de camera)
+                    if (immersiveOn) { v.setPadding(0, 0, 0, 0); return in.consumeSystemWindowInsets(); }
                     v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
                             in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
                     return in.consumeSystemWindowInsets();
@@ -135,6 +139,11 @@ public class MainActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         player = new NativePlayer(this, surface);
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol || b - t != ob - ot) player.refit();
+            }
+        });
         web.addJavascriptInterface(player, "IBSPlayer");
         web.addJavascriptInterface(new AppBridge(), "IBSApp");
         if (!tv) {
@@ -166,6 +175,13 @@ public class MainActivity extends Activity {
             if (tv) return;
             runOnUiThread(new Runnable() { public void run() {
                 View d = getWindow().getDecorView();
+                immersiveOn = on;
+                if (Build.VERSION.SDK_INT >= 28) {
+                    WindowManager.LayoutParams a = getWindow().getAttributes();
+                    a.layoutInDisplayCutoutMode = on ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                    getWindow().setAttributes(a);
+                }
                 if (on) {
                     d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
@@ -177,6 +193,7 @@ public class MainActivity extends Activity {
                     d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
                     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 }
+                root.requestApplyInsets();
             } });
         }
 
