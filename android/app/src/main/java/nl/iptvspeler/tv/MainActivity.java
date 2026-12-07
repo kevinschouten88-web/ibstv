@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private NativePlayer player;
     private boolean tv;
-    static final String VERSION = "1.4.2";
+    static final String VERSION = "1.4.3";
     private CastBridge cast;
     // Beeld in beeld: speelt er iets, en in welke verhouding?
     private volatile boolean playing;
@@ -176,6 +176,8 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { public void run() {
                 View d = getWindow().getDecorView();
                 immersiveOn = on;
+                // Naast het beeld zwart, niet de donkerblauwe achtergrond van de app
+                root.setBackgroundColor(on ? Color.BLACK : Color.rgb(8, 11, 24));
                 if (Build.VERSION.SDK_INT >= 28) {
                     WindowManager.LayoutParams a = getWindow().getAttributes();
                     a.layoutInDisplayCutoutMode = on ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES

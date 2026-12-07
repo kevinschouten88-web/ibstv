@@ -96,7 +96,9 @@ public final class NativePlayer {
         int w = Math.round(width * scale), h = Math.round(height * scale);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT);
         lp.leftMargin = Math.round(bx + (bw - w) / 2f);
-        lp.topMargin = Math.round(by + (bh - h) / 2f);
+        // Vullen: vooral van de bovenkant afsnijden, zodat ondertitels die in het beeld zitten (onderin) zichtbaar blijven
+        float ay = h > bh ? 0.82f : 0.5f;
+        lp.topMargin = Math.round(by + (bh - h) * ay);
         surface.setLayoutParams(lp);
     }
 
