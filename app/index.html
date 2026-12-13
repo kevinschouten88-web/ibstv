@@ -2546,6 +2546,31 @@ function bindActions(it){
 }
 
 /* ---------- Series ---------- */
+// Alle afleveringen van een serie, op volgorde over alle seizoenen (voor "volgende aflevering")
+const SERIESEPS = {};
+const epObj = (s, sn, e) => ({type:'episode', id:e.id, name:e.title || ('Aflevering ' + e.episode_num), ep:e.episode_num, season:sn,
+  ext:e.container_extension, plot:e.info?.plot || '', dur:e.info?.duration || '', series:s.name,
+  seriesId:s.id, seriesIcon:s.icon, icon:IMG(e.info?.movie_image) || s.icon});
+async function nextEpisode(it){
+  if(!it || it.type !== 'episode') return null;
+  // Eerst de lijst waar hij uit gestart is
+  if(Array.isArray(S.epList)){
+    const i = S.epList.findIndex(x => x.id === it.id);
+    if(i >= 0 && S.epList[i + 1]) return S.epList[i + 1];
+  }
+  if(!it.seriesId) return null;
+  let c = SERIESEPS[it.seriesId];
+  if(!c){
+    try{
+      const d = await api({action:'get_series_info', series_id: it.seriesId});
+      c = SERIESEPS[it.seriesId] = {s: {id: it.seriesId, name: it.series, icon: it.seriesIcon}, eps: d?.episodes || {}};
+    }catch(e){ return null; }
+  }
+  const all = Object.keys(c.eps).sort((a, b) => Number(a) - Number(b))
+    .flatMap(sn => (c.eps[sn] || []).map(e => epObj(c.s, sn, e)));
+  const i = all.findIndex(x => String(x.id) === String(it.id));
+  return i >= 0 ? all[i + 1] || null : null;
+}
 async function openSeries(s){
   S.seriesOpen = s;
   setAmbPoster(s.icon || ''); clearEpgQueue(); rowObs.disconnect(); listObs?.disconnect();
@@ -2556,11 +2581,10 @@ async function openSeries(s){
   catch(e){ if(S.seriesOpen === s) L.innerHTML = `<div class="empty">Kon de afleveringen niet laden. ${esc(e.message)}</div>`; return; }
   if(S.seriesOpen !== s) return;
   const eps = d?.episodes || {};
+  SERIESEPS[s.id] = {s, eps};
   const seasons = Object.keys(eps).sort((a, b) => Number(a) - Number(b));
   const showSeason = sn => {
-    const list = (eps[sn] || []).map(e => ({type:'episode', id:e.id, name:e.title || ('Aflevering ' + e.episode_num), ep:e.episode_num, season:sn,
-      ext:e.container_extension, plot:e.info?.plot || '', dur:e.info?.duration || '', series:s.name,
-      seriesId:s.id, seriesIcon:s.icon, icon:IMG(e.info?.movie_image) || s.icon}));
+    const list = (eps[sn] || []).map(e => epObj(s, sn, e));
     S.type = 'episode'; S.items = list; S.sel = -1;
     L.innerHTML = `<div class="ephead"><button class="back">${CHEV}Alle series</button><h2>${esc(s.name)}</h2>
       <div class="seasons">${seasons.map(n => `<button class="season${n === sn ? ' on' : ''}" data-season="${esc(n)}">Seizoen ${esc(n)}</button>`).join('')}</div></div>` +
@@ -2793,6 +2817,17 @@ function natPoll(sid){
   const ns = $('#natSub');
   ns.textContent = st.sub || '';
   ns.classList.toggle('hidden', !st.sub);
+  // Sommige servers sluiten een bestand aan het eind niet netjes af: dan hangt de speler of geeft hij een fout.
+  // Vlak voor het einde telt dat gewoon als afgelopen.
+  if(!PB.live && st.d > 60 && st.t > 0 && !n.ended){
+    const nearEnd = st.t >= st.d - 3;
+    if(st.state === 'error' && st.t >= st.d - 30) st.state = 'ended';
+    else if(nearEnd && st.state === 'playing'){
+      if(n.lastT === st.t){ if(!n.stuckAt) n.stuckAt = Date.now(); else if(Date.now() - n.stuckAt > 4000) st.state = 'ended'; }
+      else n.stuckAt = 0;
+    }
+    n.lastT = st.t;
+  }
   if(st.state === 'error' && prev !== 'error'){
     clearInterval(natTimer);
     $('#stage').classList.remove('loading');
@@ -3262,17 +3297,18 @@ addEventListener('resize', () => setTimeout(natLayout, 60));
 // Volgende aflevering automatisch starten
 video.addEventListener('ended', () => { if(!PB.vc) onVideoEnded(); });
 const isEnded = () => video.ended || !!(PB.vc && PB.vc.ended) || !!(PB.nat && PB.nat.ended);
-function onVideoEnded(){
+async function onVideoEnded(){
   const it = PB.it;
-  if(!SET.autoNext || !it || it.type !== 'episode' || !Array.isArray(S.epList)) return;
-  const i = S.epList.findIndex(x => x.id === it.id), nx = S.epList[i + 1];
-  if(!nx) return;
+  if(!SET.autoNext || !it || it.type !== 'episode') return;
+  const nx = await nextEpisode(it);
+  if(!nx || PB.it !== it) return;
   if(S.epStreak >= STILL_AFTER){ askStillWatching(nx); return; }
   let n = 10;
+  const how = (PHONE || IOS) ? 'Ga terug om te stoppen.' : TV ? 'Druk op Terug om te stoppen.' : 'Druk op Esc om te stoppen.';
   const tick = () => {
-    if(PB.it !== it || !isEnded() || !document.body.classList.contains('full')) { hideMsg(); return; }
+    if(PB.it !== it || !isEnded()) { hideMsg(); return; }
     if(n <= 0){ hideMsg(); const k = S.epStreak; playItem(nx, {fromStart: true}); S.epStreak = k + 1; return; }
-    showMsg(`Volgende aflevering over ${n} seconden: ${nx.name}. Druk op Esc om te stoppen.`, 0, true);
+    showMsg(`Volgende aflevering over ${n} seconden: S${nx.season} E${nx.ep} ${nx.name}. ${how}`, 0, true);
     n--; setTimeout(tick, 1000);
   };
   tick();
