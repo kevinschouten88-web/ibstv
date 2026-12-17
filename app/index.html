@@ -914,6 +914,22 @@ body:not(.phone) .hnav:hover{background:rgba(255,255,255,.24)}
 body.phone:not(.dock-open) #rail{transform:none;opacity:1;pointer-events:auto}
 body.phone .setback{display:inline-flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;border-radius:999px;background:rgba(255,255,255,.12);box-shadow:var(--edge);font-size:14px;font-weight:600;align-self:flex-start;flex:none}
 body.phone .setback svg{width:16px;height:16px}
+
+/* ===== Google TV: lichte weergave =====
+   Tv-kastjes hebben een zwakke grafische chip. Vervagen (blur, matglas) kost daar veel rekenkracht
+   en maakt de app traag. Op de tv gebruiken we effen, licht doorzichtige vlakken. */
+body.tv{--blur:none;--glass:rgba(255,255,255,.09);--glass-deep:rgba(22,25,46,.94);--drop:0 10px 24px -12px rgba(0,0,0,.8)}
+body.tv *,body.tv *::before,body.tv *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.tv #bg{background:radial-gradient(60vw 60vw at 8% -10%,rgba(58,75,255,.30),transparent 70%),
+  radial-gradient(46vw 46vw at 92% 30%,rgba(154,60,255,.22),transparent 70%),
+  radial-gradient(44vw 44vw at 45% 115%,rgba(15,163,160,.20),transparent 70%),var(--night)}
+body.tv #bg .blob,body.tv #ambImg{display:none!important}
+body.tv .hfeat .hbg{filter:brightness(.4)!important;transform:none!important;inset:0!important}
+body.tv #stage.resuming::before{filter:brightness(.35)!important;transform:none!important}
+body.tv .card,body.tv .poster,body.tv .row{will-change:auto}
+/* Knoptips rechtsboven: in volledig scherm verdwijnen ze samen met de onderbalk */
+body.tv #hints{transition:opacity .6s ease}
+body.tv.full:not(.ui-awake) #hints{opacity:0}
 </style>
 </head>
 <body>
