@@ -30,6 +30,21 @@ import javax.net.ssl.X509TrustManager;
  */
 public final class ProxyCore {
     public static final String UA = "VLC/3.0.20 LibVLC/3.0.20";
+    /** Sommige providers laten alleen bepaalde spelers toe en geven anders een eigen foutcode (bijv. 512/513).
+     *  Dan proberen we de namen van andere bekende spelers, en onthouden per server welke werkt. */
+    static final String[] UAS = {
+        UA,
+        "IPTVSmartersPro",
+        "okhttp/4.12.0",
+        "Dalvik/2.1.0 (Linux; U; Android 11; SM-A515F Build/RP1A.200720.012)",
+        "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        "Lavf/60.3.100"
+    };
+    private static final java.util.Map<String, String> hostUa = new java.util.concurrent.ConcurrentHashMap<>();
+    public static String uaFor(String url) {
+        try { String h = new URL(url).getHost(); String v = h == null ? null : hostUa.get(h); return v != null ? v : UA; }
+        catch (Exception e) { return UA; }
+    }
     private static final Pattern URI_ATTR = Pattern.compile("URI=\"([^\"]+)\"");
     private static SSLSocketFactory trustAll;
     private static final HostnameVerifier ANY_HOST = new HostnameVerifier() {
@@ -43,6 +58,7 @@ public final class ProxyCore {
         public String charset;
         public final Map<String, String> headers = new HashMap<String, String>();
         public InputStream body;
+        void close() { try { if (body != null) body.close(); } catch (IOException ignored) {} }
     }
 
     private ProxyCore() {}
@@ -67,6 +83,32 @@ public final class ProxyCore {
     }
 
     public static Result fetch(String url, String range, String proxyBase) throws IOException {
+        String host = new URL(url).getHost();
+        String first = uaFor(url);
+        IOException last = null;
+        Result firstRes = null;
+        for (int a = -1; a < UAS.length; a++) {
+            String ua = a < 0 ? first : UAS[a];
+            if (a >= 0 && ua.equals(first)) continue;
+            try {
+                Result r = fetchWith(url, range, proxyBase, ua);
+                // Gewone fouten (niet gevonden, ongeldig bereik) zijn geen weigering van de speler
+                if (r.status < 400 || r.status == 404 || r.status == 416) {
+                    if (host != null && !ua.equals(UA)) hostUa.put(host, ua);
+                    if (firstRes != null) firstRes.close();
+                    return r;
+                }
+                if (firstRes == null) firstRes = r; else r.close();
+            } catch (IOException e) {
+                if (a < 0) throw e;   // netwerkfout: geen zin om andere namen te proberen
+                last = e;
+            }
+        }
+        if (firstRes != null) return firstRes;
+        throw last != null ? last : new IOException("Geen antwoord");
+    }
+
+    private static Result fetchWith(String url, String range, String proxyBase, String ua) throws IOException {
         String current = url;
         HttpURLConnection conn = null;
         int code = 0;
@@ -82,7 +124,7 @@ public final class ProxyCore {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", UA);
+            conn.setRequestProperty("User-Agent", ua);
             conn.setRequestProperty("Accept", "*/*");
             conn.setRequestProperty("Accept-Encoding", "identity");
             if (range != null && range.length() > 0) conn.setRequestProperty("Range", range);

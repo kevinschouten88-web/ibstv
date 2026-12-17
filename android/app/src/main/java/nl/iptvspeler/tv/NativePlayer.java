@@ -119,7 +119,7 @@ public final class NativePlayer {
         surface.setVisibility(View.VISIBLE);
         try {
             DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                    .setUserAgent(ProxyCore.UA)
+                    .setUserAgent(ProxyCore.uaFor(url))
                     .setAllowCrossProtocolRedirects(true)
                     .setConnectTimeoutMs(15000)
                     .setReadTimeoutMs(20000);
