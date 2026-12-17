@@ -1,21 +1,21 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tv_remote.dart';
 
 const _bg = Color(0xFF1B1C1F);
-const _body = Color(0xFFE9E7E2);
-const _btn = Color(0xFFD9D6CF);
-const _btnPress = Color(0xFFC4C0B8);
-const _ink = Color(0xFF2B2B2E);
 const _accent = Color(0xFF4C8BF5);
 const _panel = Color(0xFF26272B);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // Volledig scherm, zodat de afstandsbediening op ware grootte past.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const RemoteApp());
 }
 
@@ -298,283 +298,314 @@ class _PairingViewState extends State<PairingView> {
 
 // ============================================================ afstandsbediening
 
-class RemoteView extends StatelessWidget {
+/// Maten van de originele Google TV Streamer-afstandsbediening (mm).
+const _remoteW = 38.0;
+const _remoteH = 137.0;
+const _porcelain = Color(0xFFE9E5DC);
+const _porcelainDark = Color(0xFFD6D1C6);
+const _rim = Color(0xFFC9C3B7);
+
+class RemoteView extends StatefulWidget {
   final TvRemote tv;
   const RemoteView({super.key, required this.tv});
 
-  Widget _icon(IconData i, [double size = 26]) =>
-      Icon(i, color: _ink, size: size);
+  @override
+  State<RemoteView> createState() => _RemoteViewState();
+}
+
+class _RemoteViewState extends State<RemoteView> {
+  double _factor = 1.0; // eigen correctie voor de schermgrootte
 
   @override
-  Widget build(BuildContext context) {
-    void k(int code) => tv.key(code);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Column(children: [
-            _StatusBar(tv: tv),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.fromLTRB(26, 30, 26, 32),
-              decoration: BoxDecoration(
-                color: _body,
-                borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(150), bottom: Radius.circular(90)),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 10))
-                ],
-              ),
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  PressButton(size: 46, onTap: () => k(TvKey.power), child: _icon(Icons.power_settings_new, 22)),
-                  PressButton(size: 46, onTap: () => k(TvKey.input), child: _icon(Icons.input, 22)),
-                ]),
-                const SizedBox(height: 10),
-                _DPad(tv: tv),
-                const SizedBox(height: 18),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  PressButton(onTap: () => k(TvKey.back), child: _icon(Icons.undo)),
-                  const SizedBox(width: 30),
-                  PressButton(onTap: () => k(TvKey.home), child: _icon(Icons.home_outlined)),
-                ]),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(children: [
-                      PressButton(onTap: () => k(TvKey.assist), child: _icon(Icons.mic_none)),
-                      const SizedBox(height: 14),
-                      PressButton(onTap: () => k(TvKey.settings), child: _icon(Icons.star_border)),
-                      const SizedBox(height: 14),
-                      PressButton(onTap: () => k(TvKey.mute), child: _icon(Icons.volume_off_outlined)),
-                    ]),
-                    Container(
-                      width: 60,
-                      decoration: BoxDecoration(
-                          color: _btn, borderRadius: BorderRadius.circular(30)),
-                      child: Column(children: [
-                        PressButton(
-                            size: 60, height: 90, color: Colors.transparent,
-                            radius: 30, repeat: true,
-                            onTap: () => k(TvKey.volUp),
-                            child: _icon(Icons.add)),
-                        PressButton(
-                            size: 60, height: 90, color: Colors.transparent,
-                            radius: 30, repeat: true,
-                            onTap: () => k(TvKey.volDown),
-                            child: _icon(Icons.remove)),
-                      ]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  PressButton(
-                    size: 120, height: 44, radius: 22, color: Colors.white,
-                    onTap: () => tv.launch('https://www.youtube.com'),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.play_circle_fill, color: Color(0xFFFF0000), size: 20),
-                      SizedBox(width: 4),
-                      Text('YouTube', style: TextStyle(color: _ink, fontWeight: FontWeight.w700)),
-                    ]),
-                  ),
-                  const SizedBox(width: 14),
-                  PressButton(
-                    size: 120, height: 44, radius: 22, color: const Color(0xFF111111),
-                    pressColor: Colors.black,
-                    onTap: () => tv.launch('https://www.netflix.com/title'),
-                    child: const Text('NETFLIX',
-                        style: TextStyle(
-                            color: Color(0xFFE50914),
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5)),
-                  ),
-                ]),
-                const SizedBox(height: 20),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  PressButton(size: 46, repeat: true, onTap: () => k(TvKey.rewind), child: _icon(Icons.fast_rewind, 22)),
-                  const SizedBox(width: 18),
-                  PressButton(size: 46, onTap: () => k(TvKey.playPause), child: _icon(Icons.play_arrow, 24)),
-                  const SizedBox(width: 18),
-                  PressButton(size: 46, repeat: true, onTap: () => k(TvKey.forward), child: _icon(Icons.fast_forward, 22)),
-                ]),
-              ]),
-            ),
-            const SizedBox(height: 22),
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
-              onPressed: () => showKeyboardSheet(context, tv),
-              icon: const Icon(Icons.keyboard),
-              label: const Text('Toetsenbord', style: TextStyle(fontSize: 16)),
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _factor = p.getDouble('sizeFactor') ?? 1.0);
+    });
+  }
+
+  Future<void> _adjustSize() async {
+    var f = _factor;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Grootte aanpassen'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+                'Leg de echte afstandsbediening naast je telefoon en schuif tot ze even groot zijn.'),
+            Slider(
+              value: f,
+              min: 0.7,
+              max: 1.3,
+              divisions: 60,
+              label: '${(f * 100).round()}%',
+              onChanged: (v) {
+                set(() => f = v);
+                setState(() => _factor = v);
+              },
             ),
           ]),
+          actions: [
+            TextButton(
+                onPressed: () {
+                  set(() => f = 1.0);
+                  setState(() => _factor = 1.0);
+                },
+                child: const Text('Standaard')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Klaar')),
+          ],
         ),
       ),
     );
+    final p = await SharedPreferences.getInstance();
+    await p.setDouble('sizeFactor', _factor);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = widget.tv;
+    return LayoutBuilder(builder: (context, c) {
+      // Echte grootte: ~160 logische pixels per inch (Android), ~156 op iPhone.
+      final perInch = Platform.isIOS ? 156.0 : 160.0;
+      final real = perInch / 25.4 * _factor; // pixels per mm
+      final fit = [
+        (c.maxHeight - 8) / _remoteH,
+        (c.maxWidth - 8) / _remoteW,
+      ].reduce((a, b) => a < b ? a : b);
+      final s = real < fit ? real : fit;
+      return Stack(children: [
+        Center(child: RemoteBody(tv: tv, mm: s)),
+        Positioned(top: 8, left: 10, width: ((c.maxWidth - _remoteW * s) / 2 - 14).clamp(0.0, 400.0), child: _Status(tv: tv)),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Colors.white70),
+            onSelected: (v) {
+              if (v == 'reconnect') tv.connect();
+              if (v == 'size') _adjustSize();
+              if (v == 'forget') tv.forget();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'reconnect', child: Text('Opnieuw verbinden')),
+              PopupMenuItem(value: 'size', child: Text('Grootte aanpassen')),
+              PopupMenuItem(value: 'forget', child: Text('Andere tv koppelen')),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: 16,
+          child: FloatingActionButton(
+            heroTag: 'kbd',
+            backgroundColor: const Color(0xFF2C2D31),
+            foregroundColor: Colors.white,
+            tooltip: 'Toetsenbord',
+            onPressed: () => showKeyboardSheet(context, tv),
+            child: const Icon(Icons.keyboard),
+          ),
+        ),
+      ]);
+    });
   }
 }
 
-class _StatusBar extends StatelessWidget {
+class _Status extends StatelessWidget {
   final TvRemote tv;
-  const _StatusBar({required this.tv});
+  const _Status({required this.tv});
 
   @override
   Widget build(BuildContext context) {
     final ok = tv.connected;
     final text = ok
-        ? 'Verbonden${tv.model.isNotEmpty ? ' met ${tv.model}' : ''}'
-        : (tv.message.isNotEmpty ? tv.message : 'Niet verbonden');
-    return Row(children: [
-      Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: ok ? const Color(0xFF4CAF50) : const Color(0xFFE55555))),
-      const SizedBox(width: 8),
-      Expanded(
-          child: Text(text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 13))),
-      PopupMenuButton<String>(
-        icon: const Icon(Icons.more_vert, color: Colors.white70),
-        onSelected: (v) {
-          if (v == 'reconnect') tv.connect();
-          if (v == 'forget') tv.forget();
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'reconnect', child: Text('Opnieuw verbinden')),
-          PopupMenuItem(value: 'forget', child: Text('Andere tv koppelen')),
-        ],
-      ),
-    ]);
-  }
-}
-
-class _DPad extends StatelessWidget {
-  final TvRemote tv;
-  const _DPad({required this.tv});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget dot() => Container(
-        width: 7,
-        height: 7,
-        decoration:
-            const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF888888)));
-    Widget dir(int code) => PressButton(
-        size: 80,
-        color: Colors.transparent,
-        pressColor: const Color(0x22000000),
-        repeat: true,
-        shadow: false,
-        onTap: () => tv.key(code),
-        child: dot());
-    return SizedBox(
-      width: 236,
-      height: 236,
-      child: Stack(children: [
+        ? (tv.model.isNotEmpty ? tv.model : 'Verbonden')
+        : (tv.state == TvState.connecting ? 'Verbinden…' : 'Niet verbonden');
+    return GestureDetector(
+      onTap: () {
+        if (!ok && tv.message.isNotEmpty) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(tv.message)));
+        }
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
-            decoration: const BoxDecoration(
-                color: _btn,
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Color(0x33000000), offset: Offset(0, 3))])),
-        Positioned(top: 0, left: 78, child: dir(TvKey.up)),
-        Positioned(bottom: 0, left: 78, child: dir(TvKey.down)),
-        Positioned(left: 0, top: 78, child: dir(TvKey.left)),
-        Positioned(right: 0, top: 78, child: dir(TvKey.right)),
-        Positioned(
-          left: 58,
-          top: 58,
-          child: PressButton(
-            size: 120,
-            color: _body,
-            pressColor: const Color(0xFFDEDBD4),
-            shadow: false,
-            onTap: () => tv.key(TvKey.ok),
-            onLongStart: () => tv.key(TvKey.ok, Dir.startLong),
-            onLongEnd: () => tv.key(TvKey.ok, Dir.endLong),
-            child: const SizedBox(),
-          ),
-        ),
+                color: ok ? const Color(0xFF4CAF50) : const Color(0xFFE55555))),
+        const SizedBox(height: 6),
+        Text(text,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white60, fontSize: 11)),
       ]),
     );
   }
 }
 
-/// Knop met indruk-animatie, trilling, herhalen bij vasthouden en lang drukken.
-class PressButton extends StatefulWidget {
-  final Widget child;
-  final double size;
-  final double? height;
-  final double? radius;
-  final Color color;
-  final Color pressColor;
-  final bool repeat;
-  final bool shadow;
-  final VoidCallback onTap;
-  final VoidCallback? onLongStart;
-  final VoidCallback? onLongEnd;
-
-  const PressButton({
-    super.key,
-    required this.child,
-    required this.onTap,
-    this.size = 58,
-    this.height,
-    this.radius,
-    this.color = _btn,
-    this.pressColor = _btnPress,
-    this.repeat = false,
-    this.shadow = true,
-    this.onLongStart,
-    this.onLongEnd,
-  });
+/// De afstandsbediening op ware grootte. [mm] = pixels per millimeter.
+class RemoteBody extends StatelessWidget {
+  final TvRemote tv;
+  final double mm;
+  const RemoteBody({super.key, required this.tv, required this.mm});
 
   @override
-  State<PressButton> createState() => _PressButtonState();
+  Widget build(BuildContext context) {
+    // Plaats een knop met het midden op (cx, cy) in mm; cx vanaf het midden.
+    Widget at(double cx, double cy, double w, double h, Widget child) =>
+        Positioned(
+            left: (_remoteW / 2 + cx - w / 2) * mm,
+            top: (cy - h / 2) * mm,
+            width: w * mm,
+            height: h * mm,
+            child: child);
+    Widget icon(IconData i, [double size = 4.6]) =>
+        Icon(i, color: const Color(0xFF55524C), size: size * mm);
+    Widget round(double d, int key, Widget child, {bool repeat = false}) =>
+        PressButton(
+            size: d * mm,
+            color: _porcelain,
+            pressColor: _porcelainDark,
+            rim: true,
+            repeat: repeat,
+            onTap: () => tv.key(key),
+            child: child);
+
+    return Container(
+      width: _remoteW * mm,
+      height: _remoteH * mm,
+      decoration: BoxDecoration(
+        color: _porcelain,
+        borderRadius: BorderRadius.circular(_remoteW / 2 * mm),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Stack(clipBehavior: Clip.none, children: [
+        // stuurvlak met OK
+        at(0, 18.5, 30, 30, DPad(tv: tv, size: 30 * mm)),
+        // terug / home
+        at(-8.5, 40.7, 11, 11, round(11, TvKey.back, icon(Icons.arrow_back))),
+        at(8.5, 40.7, 11, 11, round(11, TvKey.home, icon(Icons.home))),
+        // assistent / dempen
+        at(-8.5, 55.6, 11, 11, round(11, TvKey.assist, icon(Icons.mic_none))),
+        at(-8.5, 71.7, 11, 11, round(11, TvKey.mute, icon(Icons.volume_off))),
+        // volumewip
+        at(8.4, 63.8, 11, 27, _VolumeRocker(tv: tv, mm: mm)),
+        // waar YouTube en Netflix zaten: afspelen/pauze en bron
+        at(-8.5, 87.7, 11, 11, round(11, TvKey.playPause, icon(Icons.play_arrow))),
+        at(8.5, 87.7, 11, 11, round(11, TvKey.input, icon(Icons.input, 4.2))),
+        // onderste rij: aan/uit, lampje, ster
+        at(-8.5, 103, 7, 7, round(7, TvKey.power, icon(Icons.power_settings_new, 3.4))),
+        at(0, 103, 2.6, 1.1, Container(
+            decoration: BoxDecoration(
+                color: const Color(0xFF3A3835),
+                borderRadius: BorderRadius.circular(1 * mm)))),
+        at(8.5, 103, 7, 7, round(7, TvKey.settings, icon(Icons.star, 3.4))),
+      ]),
+    );
+  }
 }
 
-class _PressButtonState extends State<PressButton> {
-  bool _pressed = false, _longSent = false;
+class _VolumeRocker extends StatelessWidget {
+  final TvRemote tv;
+  final double mm;
+  const _VolumeRocker({required this.tv, required this.mm});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget half(int key, IconData i, BorderRadius r) => PressButton(
+        size: 11 * mm,
+        height: 13.5 * mm,
+        borderRadius: r,
+        color: Colors.transparent,
+        pressColor: const Color(0x18000000),
+        shadow: false,
+        repeat: true,
+        onTap: () => tv.key(key),
+        child: Icon(i, color: const Color(0xFF55524C), size: 4.6 * mm));
+    final r = Radius.circular(5.5 * mm);
+    return Container(
+      decoration: BoxDecoration(
+        color: _porcelain,
+        borderRadius: BorderRadius.circular(5.5 * mm),
+        border: Border.all(color: _rim, width: 0.35 * mm),
+        boxShadow: const [BoxShadow(color: Color(0x30000000), blurRadius: 3, offset: Offset(0, 2))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5.5 * mm),
+        child: Column(children: [
+          half(TvKey.volUp, Icons.add, BorderRadius.vertical(top: r)),
+          half(TvKey.volDown, Icons.remove, BorderRadius.vertical(bottom: r)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Rond stuurvlak: drukken op de rand = richting (vasthouden herhaalt), midden = OK.
+class DPad extends StatefulWidget {
+  final TvRemote tv;
+  final double size;
+  const DPad({super.key, required this.tv, required this.size});
+
+  @override
+  State<DPad> createState() => _DPadState();
+}
+
+class _DPadState extends State<DPad> {
+  static const _dirs = [TvKey.up, TvKey.right, TvKey.down, TvKey.left];
+  int? _zone; // 0 omhoog, 1 rechts, 2 omlaag, 3 links, 4 OK
+  bool _longSent = false;
   Timer? _t1, _t2;
 
-  void _down(PointerDownEvent _) {
+  double get _okR => widget.size * 11 / 30 / 2;
+
+  int? _zoneAt(Offset p) {
+    final c = widget.size / 2;
+    final d = p - Offset(c, c);
+    if (d.distance > c) return null;
+    if (d.distance < _okR) return 4;
+    if (d.dx.abs() > d.dy.abs()) return d.dx > 0 ? 1 : 3;
+    return d.dy < 0 ? 0 : 2;
+  }
+
+  void _down(PointerDownEvent e) {
+    final z = _zoneAt(e.localPosition);
+    if (z == null) return;
     HapticFeedback.lightImpact();
-    setState(() => _pressed = true);
+    setState(() => _zone = z);
     _longSent = false;
-    if (widget.repeat) {
-      widget.onTap();
-      _t1 = Timer(const Duration(milliseconds: 400), () {
-        _t2 = Timer.periodic(
-            const Duration(milliseconds: 120), (_) => widget.onTap());
-      });
-    } else if (widget.onLongStart != null) {
+    if (z == 4) {
       _t1 = Timer(const Duration(milliseconds: 500), () {
         _longSent = true;
         HapticFeedback.mediumImpact();
-        widget.onLongStart!();
+        widget.tv.key(TvKey.ok, Dir.startLong);
       });
     } else {
-      widget.onTap();
+      final key = _dirs[z];
+      widget.tv.key(key);
+      _t1 = Timer(const Duration(milliseconds: 400), () {
+        _t2 = Timer.periodic(
+            const Duration(milliseconds: 120), (_) => widget.tv.key(key));
+      });
     }
   }
 
   void _up(bool released) {
-    if (!_pressed) return;
-    setState(() => _pressed = false);
+    final z = _zone;
+    if (z == null) return;
+    setState(() => _zone = null);
     _t1?.cancel();
     _t2?.cancel();
-    if (widget.onLongStart != null && !widget.repeat) {
+    if (z == 4) {
       if (_longSent) {
-        widget.onLongEnd?.call();
+        widget.tv.key(TvKey.ok, Dir.endLong);
       } else if (released) {
-        widget.onTap();
+        widget.tv.key(TvKey.ok);
       }
     }
   }
@@ -588,14 +619,133 @@ class _PressButtonState extends State<PressButton> {
 
   @override
   Widget build(BuildContext context) {
-    final h = widget.height ?? widget.size;
-    final r = widget.radius ?? h / 2;
     return Listener(
       onPointerDown: _down,
       onPointerUp: (_) => _up(true),
       onPointerCancel: (_) => _up(false),
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: _DPadPainter(_zone, _okR),
+      ),
+    );
+  }
+}
+
+class _DPadPainter extends CustomPainter {
+  final int? zone;
+  final double okR;
+  _DPadPainter(this.zone, this.okR);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    final rim = size.width / 30 * 0.4;
+    canvas.drawCircle(c + Offset(0, rim * 2), r,
+        Paint()
+          ..color = const Color(0x30000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawCircle(c, r, Paint()..color = _porcelain);
+    canvas.drawCircle(c, r - rim / 2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = rim
+          ..color = _rim);
+    if (zone != null && zone! < 4) {
+      // ingedrukte richting donkerder
+      const quarter = 3.141592653589793 / 2;
+      final start = -quarter - quarter / 2 + zone! * quarter;
+      final path = Path()
+        ..addArc(Rect.fromCircle(center: c, radius: r - rim), start, quarter)
+        ..arcTo(Rect.fromCircle(center: c, radius: okR), start + quarter, -quarter, false)
+        ..close();
+      canvas.drawPath(path, Paint()..color = const Color(0x16000000));
+    }
+    // OK-knop
+    canvas.drawCircle(c, okR,
+        Paint()..color = zone == 4 ? _porcelainDark : _porcelain);
+    canvas.drawCircle(c, okR - rim / 2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = rim
+          ..color = _rim);
+  }
+
+  @override
+  bool shouldRepaint(_DPadPainter old) => old.zone != zone || old.okR != okR;
+}
+
+/// Knop met indruk-animatie, trilling, herhalen bij vasthouden en lang drukken.
+class PressButton extends StatefulWidget {
+  final Widget child;
+  final double size;
+  final double? height;
+  final BorderRadius? borderRadius;
+  final Color color;
+  final Color pressColor;
+  final bool repeat;
+  final bool shadow;
+  final bool rim;
+  final VoidCallback onTap;
+
+  const PressButton({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.size = 58,
+    this.height,
+    this.borderRadius,
+    this.color = _porcelain,
+    this.pressColor = _porcelainDark,
+    this.repeat = false,
+    this.shadow = true,
+    this.rim = false,
+  });
+
+  @override
+  State<PressButton> createState() => _PressButtonState();
+}
+
+class _PressButtonState extends State<PressButton> {
+  bool _pressed = false;
+  Timer? _t1, _t2;
+
+  void _down(PointerDownEvent _) {
+    HapticFeedback.lightImpact();
+    setState(() => _pressed = true);
+    widget.onTap();
+    if (widget.repeat) {
+      _t1 = Timer(const Duration(milliseconds: 400), () {
+        _t2 = Timer.periodic(
+            const Duration(milliseconds: 120), (_) => widget.onTap());
+      });
+    }
+  }
+
+  void _up() {
+    if (!_pressed) return;
+    setState(() => _pressed = false);
+    _t1?.cancel();
+    _t2?.cancel();
+  }
+
+  @override
+  void dispose() {
+    _t1?.cancel();
+    _t2?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.height ?? widget.size;
+    final radius = widget.borderRadius ?? BorderRadius.circular(h / 2);
+    return Listener(
+      onPointerDown: _down,
+      onPointerUp: (_) => _up(),
+      onPointerCancel: (_) => _up(),
       child: AnimatedScale(
-        scale: _pressed ? 0.94 : 1,
+        scale: _pressed ? 0.95 : 1,
         duration: const Duration(milliseconds: 60),
         child: Container(
           width: widget.size,
@@ -603,9 +753,12 @@ class _PressButtonState extends State<PressButton> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: _pressed ? widget.pressColor : widget.color,
-            borderRadius: BorderRadius.circular(r),
+            borderRadius: radius,
+            border: widget.rim
+                ? Border.all(color: _rim, width: widget.size * 0.035)
+                : null,
             boxShadow: widget.shadow && widget.color != Colors.transparent
-                ? const [BoxShadow(color: Color(0x33000000), offset: Offset(0, 2))]
+                ? const [BoxShadow(color: Color(0x30000000), blurRadius: 3, offset: Offset(0, 2))]
                 : null,
           ),
           child: widget.child,
