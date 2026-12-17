@@ -25,6 +25,10 @@ jobs:
           cache: true
       - name: Project klaarzetten
         run: bash scripts/prepare.sh
+      - name: Vaste sleutel gebruiken (zodat updates over de oude app heen installeren)
+        run: |
+          mkdir -p ~/.android
+          cp android-signing/debug.keystore ~/.android/debug.keystore
       - name: Android-app bouwen
         run: |
           flutter build apk --release
