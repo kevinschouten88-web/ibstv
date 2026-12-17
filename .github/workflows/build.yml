@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: tv-remote
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,46 +28,36 @@ jobs:
       - name: Android-app bouwen
         run: |
           flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk TV-Remote.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: TV-Remote.apk
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/TV-Remote.apk
+      - name: Opslaan in de branch
+        run: |
+          git checkout -- . && git clean -fdq
+          bash scripts/save_app.sh TV-Remote.apk
 
+  # GitHub heeft niet altijd een Mac vrij: drie soorten tegelijk proberen.
   iphone:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: tv-remote
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
       - name: Project klaarzetten
         run: bash scripts/prepare.sh
       - name: iPhone-app bouwen (zonder ondertekening)
         run: |
           flutter build ios --release --no-codesign
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr TV-Remote.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iphone
-          path: TV-Remote.ipa
-
-  opslaan:
-    needs: [android, iphone]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: apps
-          merge-multiple: true
-      - name: Apps in de branch zetten
+          mkdir -p /tmp/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app /tmp/ipa/Payload/
+          (cd /tmp/ipa && zip -qr /tmp/TV-Remote.ipa Payload)
+      - name: Opslaan in de branch
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -f apps/TV-Remote.apk apps/TV-Remote.ipa
-          git commit -m "Gebouwde apps [skip ci]"
-          git push
+          git checkout -- . && git clean -fdq
+          bash scripts/save_app.sh TV-Remote.ipa
