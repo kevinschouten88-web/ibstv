@@ -452,6 +452,14 @@ body.tv .tvf{position:relative;z-index:2;outline:none!important;
 body.tv .tile.tvf,body.tv .cat.tvf,body.tv #rail button.tvf,body.tv .ci.tvf,body.tv .topt.tvf,body.tv .row.ep.tvf{transform:scale(1.03)}
 body.tv .btn.tvf,body.tv .sortbtn.tvf,body.tv .season.tvf,body.tv .back.tvf,body.tv .tsize button.tvf,body.tv .seg button.tvf,body.tv .tg.tvf{transform:scale(1.06)}
 body.tv input.tvf{border-color:#fff!important}
+body.tv .hpo.tvf{box-shadow:none!important}
+body.tv .hpo.tvf .poster{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 0 40px rgba(255,255,255,.3)}
+body.tv .hpo.tvf .ht2{color:#fff;transform:translateY(12px)}
+body.tv #gdrawer .gpanel{width:460px;background:#14172B}
+body.tv:not(.phone) .hrow{padding:16px 10px 18px;margin:0 -10px}
+body.tv:not(.phone) .hsec{margin-top:14px}
+body.tv .gi.tvf{background:rgba(255,255,255,.16)}
+body.tv .gbtn.tvf{transform:scale(1.03)}
 body.tv .card.tvf{box-shadow:none!important;transform:none}
 body.tv .card.tvf .poster{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 0 40px rgba(255,255,255,.3),0 30px 50px -16px rgba(0,0,0,.9)}
 #hints{display:none}
@@ -1311,7 +1319,7 @@ function openGroups(){
     <div class="glist">${mine.length ? `<div class="gsec">Mijn groepen</div>${mine.map(item).join('')}` : ''}<div class="gsec">Groepen</div>${own.map(item).join('')}<div class="gempty hidden">Geen groep gevonden.</div></div>`;
   P.querySelector('.gx').addEventListener('click', closeGroups);
   P.querySelectorAll('.gi').forEach(b => b.addEventListener('click', () => {
-    const go = () => { closeGroups(); G.active = b.dataset.id; G.onPick(b.dataset.id); groupBar(G.kind, G.entries, G.active, G.onPick); };
+    const go = () => { closeGroups(); G.active = b.dataset.id; G.onPick(b.dataset.id); groupBar(G.kind, G.entries, G.active, G.onPick); if(TV) setTimeout(tvListStart, 120); };
     if(b.classList.contains('lock') && !S.unlocked) askPin(go); else go();
   }));
   const f = P.querySelector('.gfind input');
@@ -1321,7 +1329,7 @@ function openGroups(){
     P.querySelectorAll('.gsec, .gi.mine').forEach(x => x.classList.toggle('hidden', !!q));
     P.querySelector('.gempty').classList.toggle('hidden', n > 0);
   });
-  requestAnimationFrame(() => { D.classList.add('open'); P.querySelector('.gi.on')?.scrollIntoView({block:'center'}); });
+  requestAnimationFrame(() => { D.classList.add('open'); P.querySelector('.gi.on')?.scrollIntoView({block:'center'}); if(TV) setTimeout(tvSync, 60); });
 }
 function closeGroups(){ const D = $('#gdrawer'); if(D) D.classList.remove('open'); document.activeElement?.blur?.(); }
 const groupsOpen = () => !!$('#gdrawer.open');
@@ -1702,8 +1710,8 @@ function catView(kind){
   }
   const lockedIds = new Set(entries.filter(e => e.lock).map(e => e.id));
   const visibleAll = () => items.filter(x => (S.unlocked || !lockedIds.has(x.cat)) && !SET.hidden.includes(kind + ':' + x.cat));
-  if(!TV){
-    // Mijn groepen bovenaan de lade
+  {
+    // Mijn groepen bovenaan de lade (ook op de tv)
     const mine = kind === 'live'
       ? [{id: '__recent', name: 'Laatst gekeken', icon: 'hist', count: recentLive().length},
          {id: '__fav', name: 'Favorieten', icon: 'star', count: (S.fav.live || []).length}]
@@ -1718,7 +1726,7 @@ function catView(kind){
   }
   const pick = id => {
     S.cat[kind] = id; store('cat.' + kind, id); S.seriesOpen = null;
-    if(!TV && id === '__all' && kind !== 'live'){ S.reload = () => showGroupRows(kind, entries, visibleAll(), pick); S.reload(); return; }
+    if(id === '__all' && kind !== 'live'){ S.reload = () => showGroupRows(kind, entries, visibleAll(), pick); S.reload(); return; }
     const newest = a => a.slice().sort((x, y) => (y.added || 0) - (x.added || 0));
     const list = id === '__all' ? visibleAll()
       : id === '__recent' ? recentLive()
@@ -1737,8 +1745,8 @@ function catView(kind){
       : () => showItems(kind, sortItems(kind, list), 'Deze groep is leeg.', {header: sortBar(kind)});
     S.reload();
   };
-  if(entries.find(e => e.id === cur)?.lock && !S.unlocked){ if(!TV) groupBar(kind, entries, '', pick); else renderCats(entries, '', pick); listLoading('Deze groep is vergrendeld. Kies een groep om verder te gaan.'); showIdleInfo(); return; }
-  if(!TV) groupBar(kind, entries, cur, pick); else renderCats(entries, cur, pick);
+  if(entries.find(e => e.id === cur)?.lock && !S.unlocked){ groupBar(kind, entries, '', pick); listLoading('Deze groep is vergrendeld. Kies een groep om verder te gaan.'); showIdleInfo(); return; }
+  groupBar(kind, entries, cur, pick);
   pick(cur);
 }
 
@@ -3698,12 +3706,13 @@ const tvVisible = el => {
 };
 function tvScope(){
   if(!$('#login').classList.contains('hidden')) return $('#login');
+  if(groupsOpen()) return $('#gdrawer .gpanel');
   if(!$('#resumeBox').classList.contains('hidden')) return $('#resumeBox');
   if(document.body.classList.contains('full')) return $('#tracks').classList.contains('hidden') ? null : $('#tracks');
   return $('#app');
 }
 function tvCandidates(scope){
-  return [...scope.querySelectorAll('button, input, .cat, #list [data-i], .opt')].filter(el =>
+  return [...scope.querySelectorAll('button, input, .cat, #list [data-i], #list [data-h], .opt')].filter(el =>
     !el.matches('.star, #topbar *, .opt input, .topt.load') && tvVisible(el));
 }
 function itemEl(i){ return $('#list').querySelector(`[data-i="${i}"]`); }
@@ -3711,6 +3720,8 @@ function tvDefault(scope){
   if(scope.id === 'login') return $('#lServer').value ? $('#lBtn') : $('#lServer');
   if(scope.id === 'resumeBox') return scope.querySelector('[data-r="resume"]');
   if(scope.id === 'tracks') return scope.querySelector('.topt.on') || scope.querySelector('button');
+  if(scope.classList.contains('gpanel')) return scope.querySelector('.gi.on') || scope.querySelector('.gi');
+  if($('#list').classList.contains('grows')){ const f = $('#list [data-h]'); if(f && tvVisible(f)) return f; }
   if(S.view === 'settings') return $('#cats .ci.on') || $('#cats .ci');
   const it = S.sel >= 0 ? itemEl(S.sel) : null;
   return (it && tvVisible(it)) ? it : ($('#rail button.on') || $('#rail button'));
@@ -3725,7 +3736,7 @@ function tvFocus(el, {scroll = true} = {}){
     const i = Number(el.dataset.i);
     if(S.sel !== i) select(i, {scroll: false});
   }
-  if(scroll) el.scrollIntoView({block: el.matches('#list [data-i]') ? 'center' : 'nearest', inline: 'nearest'});
+  if(scroll) el.scrollIntoView({block: el.matches('#list [data-i], #list [data-h], .gi') ? 'center' : 'nearest', inline: 'nearest'});
   if(el.matches('#resumeBox button')) el.focus({preventScroll: true});
   tvHints();
 }
@@ -3779,6 +3790,10 @@ function nearest(cur, dir, cands){
   }
   return best;
 }
+function tvListStart(){
+  const f = $('#list').classList.contains('grows') ? $('#list [data-h]') : itemEl(S.sel >= 0 ? S.sel : 0);
+  if(f && tvVisible(f)) tvFocus(f); else tvSync();
+}
 function tvMove(dir){
   const scope = tvScope(); if(!scope) return false;
   const cur = tvEl && scope.contains(tvEl) && tvVisible(tvEl) ? tvEl : null;
@@ -3796,6 +3811,26 @@ function tvMove(dir){
       else if(dir === 'down' && grid && Math.floor(i / cols) < Math.floor((S.items.length - 1) / cols)) ni = S.items.length - 1;
       if(ni !== null){ S.list.ensure(ni); const el = itemEl(ni); if(el){ tvFocus(el); return true; } }
     }
+  }
+  // Overzicht in rijen: links/rechts binnen de rij, omhoog/omlaag naar de rij erboven of eronder
+  if(cur.matches('#list .hrow [data-h]')){
+    if(dir === 'left' || dir === 'right'){
+      const n = dir === 'left' ? cur.previousElementSibling : cur.nextElementSibling;
+      if(n && n.matches('[data-h]')) tvFocus(n);
+      return true;
+    }
+    const sec = cur.closest('.hsec'), col = [...cur.parentNode.children].indexOf(cur);
+    let other = dir === 'up' ? sec.previousElementSibling : sec.nextElementSibling;
+    while(other && !other.querySelector('.hrow [data-h]')) other = dir === 'up' ? other.previousElementSibling : other.nextElementSibling;
+    if(other){
+      const row = other.querySelector('.hrow'), kids = [...row.querySelectorAll(':scope > [data-h]')];
+      // zelfde plek op het scherm als in de huidige rij
+      const x = cur.getBoundingClientRect().left;
+      let pickEl = kids[0], bd = Infinity;
+      for(const k of kids){ const d = Math.abs(k.getBoundingClientRect().left - x); if(d < bd){ bd = d; pickEl = k; } }
+      tvFocus(pickEl); return true;
+    }
+    if(dir === 'down') return true;
   }
   let best = nearest(cur, dir, tvCandidates(scope));
   // Onderaan verder naar beneden: de menubalk verschijnt.
@@ -3854,6 +3889,9 @@ function tvHints(){
   else if(tvEl && tvEl.matches('#list .row:not(.ep)')) h = k('OK', 'Kijken') + k('OK lang', 'Favoriet') + k('◀', 'Groepen');
   else if(tvEl && tvEl.matches('#list .card')) h = k('OK', S.type === 'series' ? 'Openen' : 'Afspelen') + (S.type === 'resume' ? '' : k('OK lang', 'Favoriet')) + k('↩', 'Menu');
   else if(tvEl && tvEl.matches('#list .row.ep')) h = k('OK', 'Afspelen') + k('↩', 'Terug');
+  else if(groupsOpen()) h = k('OK', 'Groep kiezen') + k('↩', 'Sluiten');
+  else if(tvEl && tvEl.matches('.gbtn')) h = k('OK', 'Groepen') + k('▼', 'Naar de lijst');
+  else if(tvEl && tvEl.matches('#list [data-h]')) h = k('OK', 'Openen') + k('◀▶', 'Door de rij') + k('▲▼', 'Andere groep');
   else h = k('OK', 'Openen') + k('↩', 'Terug');
   if(H.innerHTML !== h) H.innerHTML = h;
 }
@@ -3901,6 +3939,7 @@ window.appBack = function(){
 window.tvBack = function(){
   const ae = document.activeElement;
   if(ae && ae.matches('input')){ ae.blur(); tvSync(); return true; }
+  if(groupsOpen()){ closeGroups(); setTimeout(() => tvFocus($('#cats .gbtn')), 60); return true; }
   if(!$('#tracks').classList.contains('hidden')){ openTracks(false); tvHints(); return true; }
   if(!$('#resumeBox').classList.contains('hidden') || document.body.classList.contains('full')){ goBack(); setTimeout(tvSync, 60); return true; }
   if(!$('#login').classList.contains('hidden')) return false;
