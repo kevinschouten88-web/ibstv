@@ -1,0 +1,37 @@
+{
+  "name": "ibstv-desktop-build",
+  "private": true,
+  "version": "1.5.0",
+  "scripts": {
+    "mac": "electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "nl.iptvspeler.app",
+    "productName": "IBStv",
+    "copyright": "IBStv",
+    "electronVersion": "33.4.11",
+    "directories": { "app": "src", "output": "dist", "buildResources": "build" },
+    "files": ["**/*"],
+    "extraResources": [
+      { "from": "bin/ffmpeg", "to": "ffmpeg" },
+      { "from": "build/LICENTIES.txt", "to": "LICENTIES.txt" }
+    ],
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "11.0",
+      "extendInfo": {
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true },
+        "LSApplicationCategoryType": "public.app-category.entertainment"
+      }
+    }
+  }
+}

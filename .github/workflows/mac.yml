@@ -1,0 +1,86 @@
+name: IBStv Mac-app bouwen
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'desktop/**'
+      - '.github/workflows/mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            label: Apple-chip
+          - runner: macos-15-intel
+            arch: x64
+            label: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Speler in de app zetten
+        run: cp -R app/index.html app/vendor app/fonts app/icon.png desktop/src/
+
+      - name: Onderdelen installeren
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund ffmpeg-static@5.2.0
+          mkdir -p bin && cp node_modules/ffmpeg-static/ffmpeg bin/ffmpeg && chmod +x bin/ffmpeg
+          file bin/ffmpeg
+
+      - name: App bouwen
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --${{ matrix.arch }}
+
+      - name: Ondertekenen (ad hoc) en schijfkopie maken
+        working-directory: desktop
+        run: |
+          APP=$(ls -d dist/mac*/IBStv.app | head -1)
+          chmod +x "$APP/Contents/Resources/ffmpeg"
+          codesign --force --sign - "$APP/Contents/Resources/ffmpeg"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --verbose=2 "$APP"
+          mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Programma\'s
+          hdiutil create -volname IBStv -srcfolder dmg -ov -format UDZO "IBStv-Mac-${{ matrix.label }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: desktop/IBStv-Mac-*.dmg
+
+  publish:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Klaarzetten als downloadlink
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          [ -n "$(ls out/*.dmg 2>/dev/null)" ] || { echo "Geen Mac-app gebouwd"; exit 1; }
+          gh release delete mac-latest -y --cleanup-tag || true
+          gh release create mac-latest out/*.dmg --title "IBStv voor Mac" \
+            --notes "Nieuwste Mac-versie. Apple-chip (M1, M2, M3, M4) of Intel. Eerste keer openen: zie de uitleg in de README." --latest=false

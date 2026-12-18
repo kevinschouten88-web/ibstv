@@ -1,0 +1,9 @@
+{
+  "name": "ibstv",
+  "productName": "IBStv",
+  "version": "1.5.0",
+  "description": "IBStv",
+  "main": "main.js",
+  "author": "IPTV-speler",
+  "license": "UNLICENSED"
+}

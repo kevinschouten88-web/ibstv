@@ -1,0 +1,9 @@
+IPTV-speler gebruikt de volgende open-source onderdelen:
+
+- Electron (MIT-licentie) - https://www.electronjs.org
+- hls.js (Apache-2.0) - https://github.com/video-dev/hls.js
+- mpegts.js (Apache-2.0) - https://github.com/xqq/mpegts.js
+- Figtree-lettertype (SIL Open Font License 1.1)
+- FFmpeg (GPL, met libx264) - https://ffmpeg.org
+  Gebruikte versie: ffmpeg-static b6.0, https://github.com/eugeneware/ffmpeg-static
+  De broncode van FFmpeg is beschikbaar via https://ffmpeg.org/download.html
