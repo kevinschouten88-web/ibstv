@@ -15,6 +15,7 @@
   --wrap:1180px; --gut:24px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 body{margin:0;background:var(--night);color:var(--text);font:17px/1.55 var(--font);-webkit-font-smoothing:antialiased;overflow-x:hidden}

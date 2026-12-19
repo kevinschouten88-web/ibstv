@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beheer · IBStv</title>
+<link rel="icon" href="img/icoon.png">
+<link rel="stylesheet" href="css/site.css">
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 22px}
+.kpi{border-radius:18px;background:var(--card);box-shadow:var(--edge);padding:18px 20px}
+.kpi small{color:var(--muted);font-size:14px}
+.kpi b{display:block;font:800 30px/1.1 var(--display);letter-spacing:-.02em;margin:6px 0 2px}
+.kpi span{font-size:13.5px;color:var(--soft)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding:10px 0 0}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;min-width:0}
+.bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:var(--iris);min-height:3px}
+.bars em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.split{display:flex;height:14px;border-radius:8px;overflow:hidden;margin:10px 0 12px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.tools input,.tools select{height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:var(--text);font:16px var(--font);padding:0 14px}
+.tools input{flex:1;min-width:200px}
+.tools select option{background:#151933}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:13.5px;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(255,255,255,.04)}
+.tbl{border-radius:20px;background:var(--card);box-shadow:var(--edge);padding:4px 8px;overflow-x:auto}
+.mut{color:var(--muted)}
+.samp{font-size:11.5px;color:var(--gold);margin-left:6px}
+.blocked{color:#FF9AA8;font-size:13px;margin-left:6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="mark" href="index.html"><i></i><span>IBS<em>tv</em></span></a>
+  <span class="tag" style="margin:0">Beheer</span>
+  <div class="act"><button class="btn ghost sm" type="button" id="aOut" hidden>Uitloggen</button></div>
+</div></header>
+
+<main class="auth" id="gate" hidden>
+  <form class="box" id="aLogin">
+    <h1>Beheerdersportaal</h1>
+    <p>Alleen voor beheerders van IBStv.</p>
+    <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="username" value="beheer@ibstv.nl"></label>
+    <label class="field"><span>Wachtwoord</span><input type="password" name="password" autocomplete="current-password" value="beheer123"></label>
+    <button class="btn wide" type="submit">Inloggen</button>
+    <div class="err" role="alert"></div>
+    <p class="note" style="margin:16px 0 0">Voorbeeld: de gegevens zijn al ingevuld (beheer@ibstv.nl / beheer123). Straks log je in met een account dat de rol beheerder heeft.</p>
+  </form>
+</main>
+
+<div class="wrap dash" id="adm" hidden>
+  <aside class="side">
+    <nav>
+      <a href="#dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</a>
+      <a href="#klanten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg>Klanten</a>
+      <a href="#betalingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Betalingen</a>
+      <a href="#instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Instellingen</a>
+    </nav>
+    <p class="note" style="margin-top:20px">Voorbeeldgegevens: klanten met een geel label zijn verzonnen. Accounts die je zelf op de site maakt, staan er ook tussen.</p>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/beheer.js"></script>
+</body>
+</html>

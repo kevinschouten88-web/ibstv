@@ -87,6 +87,7 @@ const API = {
     email = email.trim().toLowerCase();
     const d = db(), u = Object.values(d.users).find(x => x.email === email);
     if(!u || u.pw !== await sha(email + ':' + password)) fail('E-mailadres of wachtwoord klopt niet.');
+    if(u.blocked) fail('Dit account is geblokkeerd. Neem contact op met IBStv.');
     const dk = await unwrap(u.keyPw, password);
     setMe(u.id); await keepKey(dk);
     const dev = u.devices.find(x => x.here); if(dev) dev.seen = Date.now(); save(d);
@@ -199,6 +200,54 @@ const API = {
     if(u.pw !== await sha(u.email + ':' + password)) fail('Je wachtwoord klopt niet.');
     delete d.users[me()]; save(d); this.signOut();
   },
+  // ---------- Beheer (voorbeeld) ----------
+  // Straks: alleen accounts met de rol "beheerder" in Supabase mogen dit. Afspeellijsten blijven ook voor beheer onleesbaar.
+  adminSignedIn(){ try{ return sessionStorage.getItem('ibs.admin') === '1'; }catch(e){ return false; } },
+  adminSignIn(email, password){ if(email.trim().toLowerCase() !== 'beheer@ibstv.nl' || password !== 'beheer123') fail('Onjuiste beheerdersgegevens.'); try{ sessionStorage.setItem('ibs.admin', '1'); }catch(e){} },
+  adminSignOut(){ try{ sessionStorage.removeItem('ibs.admin'); }catch(e){} },
+  _seed(d){
+    if(d.seeded) return;
+    const names = ['sanne','tim','fatima','jeroen','lisa','mohamed','eva','bram','noor','daan','iris','kevin','yara','sem','lotte','ahmed','julia','thomas','emma','ruben','sophie','milan','anouk','lars','mila','jesse','zoë','finn','sara','luuk','fleur','niels','amira','koen','roos','stijn','hanna','mats','ilse','omar'];
+    const doms = ['gmail.com','hotmail.com','outlook.com','ziggo.nl','kpnmail.nl','live.nl'];
+    const devs = ['Samsung-tv','Android-telefoon','Google TV','iPhone','Mac (website)','Windows-pc'];
+    let r = 7; const R = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    names.forEach((n, i) => {
+      const created = Date.now() - Math.floor(R() * 60) * DAY - Math.floor(R() * DAY), roll = R();
+      let sub;
+      if(roll < .2) sub = {status: 'trial', until: created + 7 * DAY, plan: null};
+      else if(roll < .62) { const y = R() < .35, since = created + 7 * DAY; sub = {status: 'active', plan: y ? 'year' : 'month', since, price: y ? 49.99 : 4.99, renews: since + (y ? 365 : 30) * DAY}; }
+      else if(roll < .74) { const since = created + 7 * DAY; sub = {status: 'canceled', plan: 'month', since, price: 4.99, renews: since + 30 * DAY}; }
+      else sub = {status: 'trial', until: created + 7 * DAY, plan: null};
+      if(sub.status === 'trial' && sub.until < Date.now()) sub.status = 'expired';
+      const inv = [];
+      if(sub.since && sub.since < Date.now()){ let t = sub.since, k = 1; const step = sub.plan === 'year' ? 365 : 30;
+        while(t < Date.now()){ inv.unshift({nr: 'IBS-' + String(1000 + i * 10 + k).padStart(4, '0'), date: t, amount: sub.price, plan: sub.plan}); t += step * DAY; k++; } }
+      const nd = 1 + Math.floor(R() * 3), dv = [];
+      for(let k = 0; k < nd; k++) dv.push({id: 'd' + i + k, name: devs[Math.floor(R() * devs.length)], seen: Date.now() - Math.floor(R() * 9 * DAY)});
+      const id = 'v' + i;
+      d.users[id] = {id, email: n.normalize('NFD').replace(/[\u0300-\u036f]/g, '') + (R() < .5 ? Math.floor(R() * 90 + 10) : '') + '@' + doms[Math.floor(R() * doms.length)], sample: true, created,
+        sub, playlists: Array.from({length: Math.floor(R() * 3)}, (_, k) => ({id: 'p' + k, name: ['Thuis', 'Vakantiehuis', 'Sport'][k], added: created})),
+        devices: dv, invoices: inv, resume: []};
+    });
+    d.seeded = true;
+  },
+  async adminUsers(){ const d = db(); this._seed(d); save(d);
+    return Object.values(d.users).map(u => { if(u.sub && u.sub.status === 'trial' && u.sub.until < Date.now()) u.sub.status = 'expired'; return u; })
+      .sort((a, b) => b.created - a.created); },
+  async adminUser(id){ return db().users[id]; },
+  async adminAction(id, act){
+    const d = db(), u = d.users[id]; if(!u) fail('Klant niet gevonden.');
+    if(act === 'trial7'){ u.sub = {status: 'trial', plan: null, until: Math.max(Date.now(), u.sub?.until || 0) + 7 * DAY}; }
+    else if(act === 'month'){ if(u.sub?.status === 'active' || u.sub?.status === 'canceled') u.sub.renews += 30 * DAY; else u.sub = {status: 'trial', plan: null, until: Math.max(Date.now(), u.sub?.until || 0) + 30 * DAY}; }
+    else if(act === 'block'){ u.blocked = !u.blocked; }
+    else if(act === 'cancel'){ if(u.sub?.status === 'active') u.sub.status = 'canceled'; }
+    else if(act === 'refund'){ const i = u.invoices?.[0]; if(!i || i.refunded) fail('Geen factuur om terug te betalen.'); i.refunded = true; }
+    else if(act === 'delete'){ delete d.users[id]; if(me() === id) setMe(null); }
+    save(d);
+  },
+  adminSettings(){ const d = db(); return d.settings || {month: 4.99, year: 49.99, trial: 7}; },
+  async saveAdminSettings(v){ const d = db(); d.settings = {month: +v.month, year: +v.year, trial: Math.round(+v.trial)}; if(!(d.settings.month > 0 && d.settings.year > 0 && d.settings.trial >= 0)) fail('Vul geldige bedragen en dagen in.'); save(d); },
+
   resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); sessionStorage.clear(); }catch(e){} }
 };
 window.IBS = API;

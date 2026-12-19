@@ -38,7 +38,7 @@ async function copy(text, btn){
 function demoBar(){
   if(!window.IBS || !IBS.demo || document.querySelector('.demobar')) return;
   const b = document.createElement('div'); b.className = 'demobar';
-  b.innerHTML = 'Voorbeeldversie: je gegevens staan alleen in deze browser en betalen wordt nagebootst. <button class="link" type="button">Voorbeeld wissen</button>';
+  b.innerHTML = 'Voorbeeldversie: gegevens staan alleen in deze browser en betalen wordt nagebootst. <a class="link" href="mijn.html">Klantportaal</a> <a class="link" href="beheer.html">Beheerdersportaal</a> <button class="link" type="button">Voorbeeld wissen</button>';
   b.querySelector('button').onclick = () => { IBS.resetDemo(); location.href = 'index.html'; };
   document.body.prepend(b);
 }
