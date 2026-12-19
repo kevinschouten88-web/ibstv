@@ -865,7 +865,7 @@ body.has-gbar:not(.phone) #cats{overflow:visible;padding:2px}
 body.has-gbar:not(.phone) .cnav{display:none!important}
 /* Op een film- of seriepagina geen groepenbalk; de samenvatting staat al bovenaan */
 body:not(.phone):not(.tv):has(#list.eps) #catbar{display:none}
-body:not(.phone):not(.tv) #list.mdetail .mplot{display:none}
+body:not(.phone) #list.mdetail .mplot{display:none}
 body:not(.phone) #gdrawer .gpanel{width:400px;padding-top:28px}
 body:not(.phone) .gi{cursor:pointer}
 body:not(.phone) .gi:hover{background:rgba(255,255,255,.07);color:#fff}
@@ -1012,7 +1012,8 @@ try{ if(Object.keys(localStorage).some(k => /^iptv\.(p\d+\.)?acc$/.test(k))) doc
 "use strict";
 const $ = s => document.querySelector(s);
 const video = $('#video');
-const UA = navigator.userAgent, QS = location.search;
+// Samsung-tv (Tizen): de tv-laag zet IBSTIZEN, dan gedraagt de app zich als de tv-app
+const UA = navigator.userAgent + (window.IBSTIZEN ? ' IBStvTV/' + window.IBSTIZEN : ''), QS = location.search;
 const TV = /IBStvTV/.test(UA) || /[?&]tv\b/.test(QS);
 // Telefoon: de iPhone- en Android-app melden zich, verder kleine aanraakschermen
 const PHONE = !TV && (/IBStvPhone|IBStviOS/.test(UA) || /[?&]phone\b/.test(QS) ||
@@ -1056,7 +1057,7 @@ const absUrl = u => new URL(u, location.href).href;
 function store(k, v){ try{ localStorage.setItem(SP + k, JSON.stringify(v)); }catch(e){} }
 function load(k, d){ try{ const v = localStorage.getItem(SP + k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const P = u => withQ(EP.proxy, 'url=' + encodeURIComponent(u));
+const P = u => CFG.direct ? u : withQ(EP.proxy, 'url=' + encodeURIComponent(u));   // Samsung-tv: rechtstreeks
 const nowS = () => Date.now() / 1000;
 const hm = ts => new Date(ts * 1000).toLocaleTimeString('nl-NL', {hour:'2-digit', minute:'2-digit'});
 function b64(s){ if(!s) return ''; try{ return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))); }catch(e){ return s; } }

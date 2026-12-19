@@ -1,0 +1,32 @@
+name: IBStv Samsung-tv (Tizen) bouwen
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'tizen/**'
+      - '.github/workflows/tizen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Tizen-pakket samenstellen
+        run: python3 tizen/build.py
+      - name: Klaarzetten als downloadlink
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd tizen/out && zip -qr ../IBStv-Tizen-map.zip . && cd ../..
+          gh release delete tizen-latest -y --cleanup-tag || true
+          gh release create tizen-latest tizen/IBStv-Tizen.wgt tizen/IBStv-Tizen-map.zip --title "IBStv voor Samsung-tv (Tizen)" \
+            --notes "Nog niet ondertekend: onderteken met je eigen Samsung-certificaat (Tizen Studio) voordat je hem op de tv zet." --latest=false
