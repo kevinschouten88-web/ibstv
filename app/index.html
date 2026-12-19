@@ -935,6 +935,8 @@ body.tv #bg .blob,body.tv #ambImg{display:none!important}
 body.tv .hfeat .hbg{filter:brightness(.4)!important;transform:none!important;inset:0!important}
 body.tv #stage.resuming::before{filter:brightness(.35)!important;transform:none!important}
 body.tv .card,body.tv .poster,body.tv .row{will-change:auto}
+body.tv #cats{scroll-behavior:auto}
+body.tv .card,body.tv .tile,body.tv .row,body.tv .hpo .poster,body.tv .cat,body.tv button{transition-duration:.08s!important}
 /* Knoptips rechtsboven: in volledig scherm verdwijnen ze samen met de onderbalk */
 body.tv #hints{transition:opacity .6s ease}
 body.tv.full:not(.ui-awake) #hints{opacity:0}
@@ -1338,23 +1340,31 @@ function closeGroups(){ const D = $('#gdrawer'); if(D) D.classList.remove('open'
 const groupsOpen = () => !!$('#gdrawer.open');
 
 /* Overzicht van films of series: een rij per groep (alleen telefoon) */
+const ROWIDX = new WeakMap();
 function showGroupRows(kind, entries, items, pick){
   clearEpgQueue(); rowObs.disconnect(); S.visible.clear(); listObs?.disconnect();
   S.type = kind; S.items = []; S.sel = -1; S.list = {ensure(){}};
   $('#info').innerHTML = '';
   const L = $('#list'); L.className = 'grows'; L.innerHTML = ''; L.scrollTop = 0;
   const H = S.home = [], add = it => (H.push(it), H.length - 1);
-  const byCat = {}; items.forEach(x => (byCat[x.cat] = byCat[x.cat] || []).push(x));
-  const newest = arr => arr.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
+  // Grote aanbieders (100.000+ titels): één keer sorteren en onthouden, niet bij elk openen opnieuw
+  let idx = ROWIDX.get(items);
+  if(!idx){
+    const all = items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)), byCat = {};
+    for(const x of all){ const c = byCat[x.cat] || (byCat[x.cat] = []); if(c.length < 15) c.push(x); }
+    idx = {all, byCat}; ROWIDX.set(items, idx);
+  }
+  const byCat = idx.byCat;
+  const newest = arr => arr === items ? idx.all : arr.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
   const secs = [];
   for(const e of entries){
     let list;
     if(e.id === '__res') list = continueItems(kind === 'movie' ? 'movie' : 'episode');
     else if(e.id === '__fav') list = (S.fav[kind] || []).map(f => items.find(x => x.id === f.id)).filter(Boolean);
-    else if(e.id === '__new') list = newest(items.filter(x => !e.hide || !e.hide(x)));
+    else if(e.id === '__new'){ list = []; for(const x of idx.all){ if(!e.hide || !e.hide(x)) list.push(x); if(list.length >= 15) break; } }
     else if(e.mine || e.id === '__all') continue;
     else if(e.lock && !S.unlocked) continue;
-    else list = newest(byCat[e.id] || []);
+    else list = byCat[e.id] || [];
     if(list.length) secs.push({e, list: list.slice(0, 15)});
   }
   let n = 0;
@@ -2357,7 +2367,9 @@ function select(i, {scroll = true} = {}){
   el?.classList.add('sel');
   S.sel = i;
   if(scroll && el) el.scrollIntoView({block: 'nearest'});
-  showInfo(S.items[i]);
+  // Op de tv: de infobalk pas tekenen als je even stilstaat, zodat bladeren met de pijltjes vlot blijft
+  if(TV){ clearTimeout(select.t); const it = S.items[i]; select.t = setTimeout(() => { if(S.items[S.sel] === it) showInfo(it); }, 170); }
+  else showInfo(S.items[i]);
 }
 
 function activate(i){
@@ -3742,6 +3754,7 @@ function tvFocus(el, {scroll = true} = {}){
   if(scroll) el.scrollIntoView({block: el.matches('#list [data-i], #list [data-h], .gi') ? 'center' : 'nearest', inline: 'nearest'});
   if(el.matches('#resumeBox button')) el.focus({preventScroll: true});
   tvHints();
+  window.tvMo && tvMo.takeRecords();          // eigen focuswissel hoeft geen nieuwe controle
 }
 // Onthoudt welk bedieningselement focus had, zodat het na opnieuw tekenen terug te vinden is.
 let tvKey = '';
@@ -3972,6 +3985,12 @@ if(TV){
       else if(!tvLong && Date.now() - tvOkDown > 550){ tvLong = true; tvActivate(true); }
       return;
     }
+    if(dirs[e.key] && e.repeat){
+      // Pijltje ingedrukt houden: maximaal ~9 stappen per seconde, anders loopt de tv achter
+      const now = Date.now();
+      if(now - (window.__tvRep || 0) < 110){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+      window.__tvRep = now;
+    }
     if(dirs[e.key]){
       if(full && !scope){                       // kijken zonder menu open
         const vod = isVod(S.playing);
@@ -3996,7 +4015,7 @@ if(TV){
     if(!tvLong) tvActivate(false);
     tvLong = false;
   }, true);
-  const mo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(tvSync, 40); });
+  const mo = window.tvMo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(tvSync, 40); });
   mo.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
   // Filmbalk onderin houdt de tijd bij.
   video.addEventListener('timeupdate', () => {

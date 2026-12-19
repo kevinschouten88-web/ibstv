@@ -3,7 +3,7 @@
    maar dan met de speler van de tv zelf (AVPlay). Ook de afstandsbediening en het afsluiten regelen we hier. */
 (function(){
   'use strict';
-  window.IBSTIZEN = '1.0.0';                                  // de app gedraagt zich daardoor als tv-app
+  window.IBSTIZEN = '1.0.1';                                  // de app gedraagt zich daardoor als tv-app
   window.IPTV = Object.assign(window.IPTV || {}, {direct: true});   // geen tussenserver nodig: rechtstreeks naar de provider
 
   function av(){ return window.webapis && webapis.avplay; }
