@@ -211,6 +211,18 @@ const API = {
     if(u.pw !== await sha(u.email + ':' + password)) fail('Je wachtwoord klopt niet.');
     delete d.users[me()]; save(d); this.signOut();
   },
+  // Voorbeeldklant: demo@ibstv.nl / demo1234, met een afspeellijst en een paar apparaten
+  async demoCustomer(){
+    const email = 'demo@ibstv.nl', pw = 'demo1234';
+    if(!Object.values(db().users).some(u => u.email === email)){
+      await this.signUp(email, pw);
+      await this.addPlaylist({name: 'Thuis', server: 'http://line.provider.example:8080', user: 'voorbeeld', pass: 'geheim'});
+      const d = db(), u = d.users[me()];
+      u.devices.push({id: 'dtv', name: 'Samsung-tv', seen: Date.now() - 864e5 + 3600e3}, {id: 'dph', name: 'Android-telefoon', seen: Date.now() - 5 * 3600e3});
+      save(d);
+    } else await this.signIn(email, pw);
+  },
+
   // ---------- Beheer (voorbeeld) ----------
   // Straks: alleen accounts met de rol "beheerder" in Supabase mogen dit. Afspeellijsten blijven ook voor beheer onleesbaar.
   _adm: false,

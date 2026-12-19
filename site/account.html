@@ -25,6 +25,7 @@
     <div class="err" role="alert"></div>
     <div class="or">nog geen account</div>
     <a class="btn ghost wide" href="#maken">Account maken</a>
+    <p class="note" id="demoKlant" style="margin:18px 0 0;text-align:center">Voorbeeld: <button class="link" type="button">Bekijk als klant</button> (demo@ibstv.nl / demo1234)</p>
   </form>
 
   <!-- Account maken -->
@@ -114,6 +115,10 @@ function form(name, fn){
 }
 const after = () => { const a = SS.getItem('ibs.after'); SS.removeItem('ibs.after'); location.href = a || 'mijn.html'; };
 form('inloggen', async v => { await IBS.signIn(v.email, v.password); after(); });
+document.querySelector('#demoKlant button').onclick = async e => {
+  e.target.disabled = true;
+  try{ await IBS.demoCustomer(); after(); }catch(x){ UI.toast(x.message, false); e.target.disabled = false; }
+};
 form('maken', async v => {
   if(v.password !== v.password2) throw new Error('De wachtwoorden zijn niet hetzelfde.');
   const r = await IBS.signUp(v.email, v.password);
