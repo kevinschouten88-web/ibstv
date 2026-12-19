@@ -17,7 +17,7 @@ function start(){
   $('#meAv').textContent = u0.email[0].toUpperCase();
   $('#meSince').textContent = 'Lid sinds ' + new Date(u0.created).toLocaleDateString('nl-NL', {month: 'long', year: 'numeric'});
   document.querySelector('[data-act=logout]').onclick = () => { IBS.signOut(); location.href = 'index.html'; };
-  const m = sessionStorage.getItem('ibs.msg'); if(m){ sessionStorage.removeItem('ibs.msg'); setTimeout(() => toast(m), 300); }
+  const m = SS.getItem('ibs.msg'); if(m){ SS.removeItem('ibs.msg'); setTimeout(() => toast(m), 300); }
   addEventListener('hashchange', tab); tab();
 }
 

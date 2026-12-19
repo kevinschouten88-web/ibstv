@@ -15,8 +15,9 @@ function gate(){
 }
 $('#aLogin').addEventListener('submit', e => {
   e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
-  try{ IBS.adminSignIn(v.email, v.password); gate(); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
+  try{ IBS.adminSignIn(v.email || '', v.password || ''); gate(); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
 });
+$('#aDemo').onclick = () => { IBS.adminDemo(); gate(); };
 $('#aOut').onclick = () => { IBS.adminSignOut(); location.hash = ''; gate(); };
 addEventListener('hashchange', () => IBS.adminSignedIn() && route());
 

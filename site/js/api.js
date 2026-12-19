@@ -1,3 +1,14 @@
+/* Veilige opslag: in sommige vensters (zoals de voorbeeldweergave in Claude) is sessionStorage geblokkeerd.
+   Dan valt het terug op localStorage, en anders op het geheugen van de pagina. */
+window.SS = (() => {
+  const t = s => { try{ const k = '__t'; s.setItem(k, '1'); s.removeItem(k); return true; }catch(e){ return false; } };
+  let ss = null; try{ ss = window.sessionStorage; }catch(e){}
+  if(ss && t(ss)) return ss;
+  let ls = null; try{ ls = window.localStorage; }catch(e){}
+  if(ls && t(ls)) return {getItem: k => ls.getItem('ss.' + k), setItem: (k, v) => ls.setItem('ss.' + k, v), removeItem: k => ls.removeItem('ss.' + k),
+    clear(){ Object.keys(ls).filter(k => k.startsWith('ss.')).forEach(k => ls.removeItem(k)); }};
+  const m = {}; return {getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; }, clear(){ for(const k in m) delete m[k]; }};
+})();
 /* IBStv-account: één toegang voor website en apps.
  *
  * Dit bestand heeft twee delen:
@@ -46,9 +57,9 @@ function newRecoveryCode(){
 const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,5}/g)?.join('-') || '';
 
 // Datasleutel van deze sessie (zolang het tabblad open is)
-async function keepKey(dk){ try{ sessionStorage.setItem('ibs.dk', b64(await crypto.subtle.exportKey('raw', dk))); }catch(e){} }
+async function keepKey(dk){ try{ SS.setItem('ibs.dk', b64(await crypto.subtle.exportKey('raw', dk))); }catch(e){} }
 async function sessionKey(){
-  try{ const s = sessionStorage.getItem('ibs.dk'); if(!s) return null;
+  try{ const s = SS.getItem('ibs.dk'); if(!s) return null;
     return crypto.subtle.importKey('raw', unb64(s), {name: 'AES-GCM'}, true, ['encrypt', 'decrypt']); }catch(e){ return null; }
 }
 
@@ -94,7 +105,7 @@ const API = {
     return true;
   },
 
-  signOut(){ setMe(null); try{ sessionStorage.removeItem('ibs.dk'); }catch(e){} },
+  signOut(){ setMe(null); try{ SS.removeItem('ibs.dk'); }catch(e){} },
 
   user(){ const id = me(); const u = id && db().users[id]; return u || null; },
   async unlocked(){ return !!(await sessionKey()); },
@@ -202,9 +213,11 @@ const API = {
   },
   // ---------- Beheer (voorbeeld) ----------
   // Straks: alleen accounts met de rol "beheerder" in Supabase mogen dit. Afspeellijsten blijven ook voor beheer onleesbaar.
-  adminSignedIn(){ try{ return sessionStorage.getItem('ibs.admin') === '1'; }catch(e){ return false; } },
-  adminSignIn(email, password){ if(email.trim().toLowerCase() !== 'beheer@ibstv.nl' || password !== 'beheer123') fail('Onjuiste beheerdersgegevens.'); try{ sessionStorage.setItem('ibs.admin', '1'); }catch(e){} },
-  adminSignOut(){ try{ sessionStorage.removeItem('ibs.admin'); }catch(e){} },
+  _adm: false,
+  adminSignedIn(){ if(this._adm) return true; try{ return SS.getItem('ibs.admin') === '1'; }catch(e){ return false; } },
+  adminSignIn(email, password){ if(email.trim().toLowerCase() !== 'beheer@ibstv.nl' || password !== 'beheer123') fail('Onjuiste beheerdersgegevens. Gebruik beheer@ibstv.nl en beheer123, of klik op Bekijk als beheerder.'); this._adm = true; try{ SS.setItem('ibs.admin', '1'); }catch(e){} },
+  adminDemo(){ this._adm = true; try{ SS.setItem('ibs.admin', '1'); }catch(e){} },
+  adminSignOut(){ this._adm = false; try{ SS.removeItem('ibs.admin'); }catch(e){} },
   _seed(d){
     if(d.seeded) return;
     const names = ['sanne','tim','fatima','jeroen','lisa','mohamed','eva','bram','noor','daan','iris','kevin','yara','sem','lotte','ahmed','julia','thomas','emma','ruben','sophie','milan','anouk','lars','mila','jesse','zoë','finn','sara','luuk','fleur','niels','amira','koen','roos','stijn','hanna','mats','ilse','omar'];
@@ -248,7 +261,7 @@ const API = {
   adminSettings(){ const d = db(); return d.settings || {month: 4.99, year: 49.99, trial: 7}; },
   async saveAdminSettings(v){ const d = db(); d.settings = {month: +v.month, year: +v.year, trial: Math.round(+v.trial)}; if(!(d.settings.month > 0 && d.settings.year > 0 && d.settings.trial >= 0)) fail('Vul geldige bedragen en dagen in.'); save(d); },
 
-  resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); sessionStorage.clear(); }catch(e){} }
+  resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); SS.clear(); }catch(e){} }
 };
 window.IBS = API;
 window.IBS_fmt = {

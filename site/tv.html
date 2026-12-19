@@ -38,7 +38,7 @@
 <script>
 {
 const $ = s => document.querySelector(s), show = n => document.querySelectorAll('[data-step]').forEach(f => f.hidden = f.dataset.step !== n);
-if(!IBS.user()){ sessionStorage.setItem('ibs.after', location.href); location.replace('account.html'); }
+if(!IBS.user()){ SS.setItem('ibs.after', location.href); location.replace('account.html'); }
 let cur = null;
 const c = new URLSearchParams(location.search).get('c'); if(c) $('[name=code]').value = c;
 $('#demoTv').hidden = !IBS.demo;
