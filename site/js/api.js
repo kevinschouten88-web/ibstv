@@ -1,0 +1,214 @@
+/* IBStv-account: één toegang voor website en apps.
+ *
+ * Dit bestand heeft twee delen:
+ *  1. Versleuteling (echt, in de browser): afspeellijsten worden versleuteld met een datasleutel.
+ *     Die datasleutel wordt twee keer ingepakt: met het wachtwoord, en met de herstelcode.
+ *     De server ziet alleen ingepakte sleutels en versleutelde tekst.
+ *  2. De achterkant. Nu een VOORBEELD dat alles in deze browser bewaart (localStorage).
+ *     Straks wordt dit Supabase (accounts, tabellen) en Stripe/Mollie (betalen), met dezelfde functies.
+ */
+(function(){
+'use strict';
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const ITER = 310000;
+
+// ---------- 1. Versleuteling ----------
+async function kekFrom(secret, salt){
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['wrapKey', 'unwrapKey']);
+}
+async function wrap(dk, secret){
+  const salt = rnd(16), iv = rnd(12), kek = await kekFrom(secret, salt);
+  const w = await crypto.subtle.wrapKey('raw', dk, kek, {name: 'AES-GCM', iv});
+  return {salt: b64(salt), iv: b64(iv), key: b64(w)};
+}
+async function unwrap(box, secret){
+  const kek = await kekFrom(secret, unb64(box.salt));
+  return crypto.subtle.unwrapKey('raw', unb64(box.key), kek, {name: 'AES-GCM', iv: unb64(box.iv)}, {name: 'AES-GCM', length: 256}, true, ['encrypt', 'decrypt']);
+}
+const newDataKey = () => crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt', 'decrypt']);
+async function seal(dk, obj){
+  const iv = rnd(12), ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, dk, enc.encode(JSON.stringify(obj)));
+  return {iv: b64(iv), ct: b64(ct)};
+}
+async function open(dk, box){
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(box.iv)}, dk, unb64(box.ct));
+  return JSON.parse(dec.decode(pt));
+}
+// Herstelcode: 25 tekens zonder verwarrende letters (geen 0/O, 1/I/L), in groepjes van 5
+function newRecoveryCode(){
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b = rnd(25);
+  return [...b].map(x => A[x % A.length]).join('').match(/.{5}/g).join('-');
+}
+const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,5}/g)?.join('-') || '';
+
+// Datasleutel van deze sessie (zolang het tabblad open is)
+async function keepKey(dk){ try{ sessionStorage.setItem('ibs.dk', b64(await crypto.subtle.exportKey('raw', dk))); }catch(e){} }
+async function sessionKey(){
+  try{ const s = sessionStorage.getItem('ibs.dk'); if(!s) return null;
+    return crypto.subtle.importKey('raw', unb64(s), {name: 'AES-GCM'}, true, ['encrypt', 'decrypt']); }catch(e){ return null; }
+}
+
+// ---------- 2. Achterkant (voorbeeld in deze browser) ----------
+const DB_KEY = 'ibs.demo.db';
+function db(){ try{ return JSON.parse(localStorage.getItem(DB_KEY)) || {users: {}, pairs: {}}; }catch(e){ return {users: {}, pairs: {}}; } }
+function save(d){ try{ localStorage.setItem(DB_KEY, JSON.stringify(d)); }catch(e){} }
+const sha = async s => b64(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+function me(){ try{ return localStorage.getItem('ibs.demo.me'); }catch(e){ return null; } }
+function setMe(id){ try{ id ? localStorage.setItem('ibs.demo.me', id) : localStorage.removeItem('ibs.demo.me'); }catch(e){} }
+const DAY = 864e5;
+const fail = msg => { throw new Error(msg); };
+const thisDevice = () => /Mac/.test(navigator.userAgent) ? 'Mac (website)' : /Android/.test(navigator.userAgent) ? 'Android (website)' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone (website)' : 'Computer (website)';
+
+const API = {
+  demo: true,
+
+  async signUp(email, password){
+    email = email.trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Vul een geldig e-mailadres in.');
+    if(password.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    const d = db();
+    if(Object.values(d.users).some(u => u.email === email)) fail('Er is al een account met dit e-mailadres. Log in of kies "Wachtwoord vergeten".');
+    const dk = await newDataKey(), code = newRecoveryCode(), id = 'u' + Date.now().toString(36);
+    d.users[id] = {id, email, pw: await sha(email + ':' + password), created: Date.now(),
+      keyPw: await wrap(dk, password), keyRc: await wrap(dk, normCode(code)),
+      sub: {status: 'trial', until: Date.now() + 7 * DAY, plan: null},
+      playlists: [], devices: [{id: 'd' + Date.now(), name: thisDevice(), seen: Date.now(), here: true}],
+      resume: [{title: 'Two and a Half Men', ep: 'S01 · A02', where: 'Samsung-tv', at: Date.now() - DAY + 3600e3, pct: 38}],
+      invoices: []};
+    save(d); setMe(id); await keepKey(dk);
+    return {recoveryCode: code};
+  },
+
+  async signIn(email, password){
+    email = email.trim().toLowerCase();
+    const d = db(), u = Object.values(d.users).find(x => x.email === email);
+    if(!u || u.pw !== await sha(email + ':' + password)) fail('E-mailadres of wachtwoord klopt niet.');
+    const dk = await unwrap(u.keyPw, password);
+    setMe(u.id); await keepKey(dk);
+    const dev = u.devices.find(x => x.here); if(dev) dev.seen = Date.now(); save(d);
+    return true;
+  },
+
+  signOut(){ setMe(null); try{ sessionStorage.removeItem('ibs.dk'); }catch(e){} },
+
+  user(){ const id = me(); const u = id && db().users[id]; return u || null; },
+  async unlocked(){ return !!(await sessionKey()); },
+
+  // Wachtwoord vergeten: echt mailt Supabase een link. In het voorbeeld tonen we de link meteen.
+  async requestReset(email){
+    email = email.trim().toLowerCase();
+    const u = Object.values(db().users).find(x => x.email === email);
+    return {demoLink: u ? 'account.html#nieuw' : null, email};
+  },
+  async resetPassword(email, newPassword, recovery){
+    if(newPassword.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    email = email.trim().toLowerCase();
+    const d = db(), u = Object.values(d.users).find(x => x.email === email);
+    if(!u) fail('Dit e-mailadres is niet bekend.');
+    let dk = null, kept = false;
+    if(recovery){ try{ dk = await unwrap(u.keyRc, normCode(recovery)); kept = true; }catch(e){ fail('Deze herstelcode klopt niet. Controleer hem, of laat het veld leeg.'); } }
+    if(!dk){ dk = await newDataKey(); u.playlists = []; u.keyRc = await wrap(dk, normCode(newRecoveryCode())); }
+    u.pw = await sha(email + ':' + newPassword); u.keyPw = await wrap(dk, newPassword);
+    save(d); setMe(u.id); await keepKey(dk);
+    return {playlistsKept: kept};
+  },
+
+  async changePassword(oldPw, newPw){
+    const d = db(), u = d.users[me()];
+    if(u.pw !== await sha(u.email + ':' + oldPw)) fail('Je huidige wachtwoord klopt niet.');
+    if(newPw.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    const dk = await unwrap(u.keyPw, oldPw);
+    u.pw = await sha(u.email + ':' + newPw); u.keyPw = await wrap(dk, newPw); save(d);
+  },
+  async newRecovery(password){
+    const d = db(), u = d.users[me()];
+    if(u.pw !== await sha(u.email + ':' + password)) fail('Je wachtwoord klopt niet.');
+    const dk = await unwrap(u.keyPw, password), code = newRecoveryCode();
+    u.keyRc = await wrap(dk, normCode(code)); save(d);
+    return code;
+  },
+  async unlock(password){
+    const u = db().users[me()];
+    if(u.pw !== await sha(u.email + ':' + password)) fail('Je wachtwoord klopt niet.');
+    await keepKey(await unwrap(u.keyPw, password));
+  },
+
+  // Afspeellijsten: alleen de naam is leesbaar, de rest is versleuteld
+  async playlists(){ return (this.user()?.playlists || []).map(p => ({id: p.id, name: p.name, added: p.added})); },
+  async addPlaylist({name, server, user, pass}){
+    const dk = await sessionKey(); if(!dk) fail('Vul eerst je wachtwoord in om afspeellijsten te beheren.');
+    if(!/^https?:\/\/\S+/i.test(server)) fail('De server-URL begint met http:// of https://.');
+    const d = db(), u = d.users[me()];
+    u.playlists.push({id: 'p' + Date.now().toString(36), name: name || server.replace(/^https?:\/\//i, '').replace(/[:/].*$/, ''), added: Date.now(), box: await seal(dk, {server, user, pass})});
+    save(d);
+  },
+  async readPlaylist(id){
+    const dk = await sessionKey(); if(!dk) fail('Vul eerst je wachtwoord in.');
+    const p = this.user().playlists.find(x => x.id === id); return open(dk, p.box);
+  },
+  async renamePlaylist(id, name){ const d = db(); const p = d.users[me()].playlists.find(x => x.id === id); if(p && name.trim()){ p.name = name.trim(); save(d); } },
+  async removePlaylist(id){ const d = db(), u = d.users[me()]; u.playlists = u.playlists.filter(x => x.id !== id); save(d); },
+  async rawPlaylist(id){ return this.user().playlists.find(x => x.id === id)?.box; },
+
+  // Apparaten
+  async devices(){ return this.user()?.devices || []; },
+  async signOutDevice(id){ const d = db(), u = d.users[me()]; u.devices = u.devices.filter(x => x.id !== id || x.here); save(d); },
+
+  // Tv koppelen: de tv vraagt een code, de gebruiker bevestigt hem hier
+  async simulateTv(){
+    const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = rnd(6);
+    const code = [...r].map(x => A[x % A.length]).join('').replace(/^(.{3})/, '$1-');
+    const d = db(); d.pairs[code] = {device: 'Samsung-tv', created: Date.now()}; save(d); return code;
+  },
+  async lookupPair(code){
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{3})/, '$1-');
+    const p = db().pairs[code];
+    if(!p || Date.now() - p.created > 15 * 60e3) fail('Deze code is niet (meer) geldig. Vraag op de tv een nieuwe code.');
+    return {code, device: p.device};
+  },
+  async confirmPair(code){
+    const d = db(), p = d.pairs[code]; if(!p) fail('Deze code is niet meer geldig.');
+    d.users[me()].devices.unshift({id: 'd' + Date.now(), name: p.device, seen: Date.now()}); delete d.pairs[code]; save(d);
+  },
+
+  // Abonnement: straks Stripe/Mollie. In het voorbeeld slaagt de betaling meteen.
+  async subscription(){ const s = this.user()?.sub; if(s && s.status === 'trial' && s.until < Date.now()) s.status = 'expired'; return s; },
+  async checkout(plan){
+    const d = db(), u = d.users[me()], now = Date.now(), start = Math.max(now, u.sub.status === 'trial' ? u.sub.until : now);
+    const price = plan === 'year' ? 49.99 : 4.99;
+    u.sub = {status: 'active', plan, since: now, renews: start + (plan === 'year' ? 365 : 30) * DAY, price, firstCharge: start};
+    u.invoices.unshift({nr: 'IBS-' + String(u.invoices.length + 1).padStart(4, '0'), date: start, amount: price, plan});
+    save(d);
+  },
+  async cancel(){ const d = db(), u = d.users[me()]; if(u.sub.status === 'active'){ u.sub.status = 'canceled'; save(d); } },
+  async resume(){ const d = db(), u = d.users[me()]; if(u.sub.status === 'canceled'){ u.sub.status = 'active'; save(d); } },
+  async invoices(){ return this.user()?.invoices || []; },
+  async resumeItems(){ return this.user()?.resume || []; },
+
+  async changeEmail(email){
+    email = email.trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Vul een geldig e-mailadres in.');
+    fail('Een nieuw e-mailadres werkt straks via een bevestigingsmail. In dit voorbeeld kan het nog niet.');
+  },
+  async deleteAccount(password){
+    const d = db(), u = d.users[me()];
+    if(u.pw !== await sha(u.email + ':' + password)) fail('Je wachtwoord klopt niet.');
+    delete d.users[me()]; save(d); this.signOut();
+  },
+  resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); sessionStorage.clear(); }catch(e){} }
+};
+window.IBS = API;
+window.IBS_fmt = {
+  date: t => new Date(t).toLocaleDateString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric'}),
+  when: t => { const d = new Date(t), now = new Date(), y = new Date(now - DAY);
+    const tm = d.toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit'});
+    if(d.toDateString() === now.toDateString()) return 'vandaag om ' + tm;
+    if(d.toDateString() === y.toDateString()) return 'gisteren om ' + tm;
+    return d.toLocaleDateString('nl-NL', {day: 'numeric', month: 'long'}) + ' om ' + tm; },
+  euro: n => '€' + n.toFixed(2).replace('.', ',')
+};
+})();

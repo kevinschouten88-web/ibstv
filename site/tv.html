@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tv koppelen · IBStv</title>
+<link rel="icon" href="img/icoon.png">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="mark" href="index.html"><i></i><span>IBS<em>tv</em></span></a>
+  <div class="act"><a class="btn ghost sm" href="mijn.html">Mijn account</a></div>
+</div></header>
+<main class="auth">
+  <form class="box pair" data-step="code">
+    <h1>Tv koppelen</h1>
+    <p>Vul de code in die op je tv staat. De tv logt dan in met jouw account.</p>
+    <label class="field"><span>Code van je tv</span><input name="code" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="ABC-123"></label>
+    <button class="btn wide" type="submit">Koppelen</button>
+    <div class="err" role="alert"></div>
+    <p class="note" id="demoTv" hidden style="margin-top:18px">Geen tv bij de hand? <button class="link" type="button">Maak een voorbeeldcode</button> zoals de tv hem zou tonen.</p>
+  </form>
+  <div class="box" data-step="klaar" hidden>
+    <h1>De tv is ingelogd</h1>
+    <p>Je kunt nu op de tv kijken, met dezelfde afspeellijsten en voortgang.</p>
+    <a class="btn wide" href="mijn.html#apparaten">Naar mijn apparaten</a>
+  </div>
+  <form class="box" data-step="bevestig" hidden>
+    <h1>Inloggen op tv</h1>
+    <p>Een tv wil inloggen met jouw IBStv-account.</p>
+    <div class="item" style="border:0;padding:0 0 18px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="12.5" rx="1.5"/><path d="M7 20.5h10"/></svg></span><div class="tx"><b id="pDev"></b><small id="pCode"></small></div></div>
+    <div class="row" style="gap:10px;margin:0"><a class="btn ghost" style="flex:1" href="mijn.html">Niet ik</a><button class="btn" style="flex:1" type="submit">Inloggen op tv</button></div>
+  </form>
+</main>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), show = n => document.querySelectorAll('[data-step]').forEach(f => f.hidden = f.dataset.step !== n);
+if(!IBS.user()){ sessionStorage.setItem('ibs.after', location.href); location.replace('account.html'); }
+let cur = null;
+const c = new URLSearchParams(location.search).get('c'); if(c) $('[name=code]').value = c;
+$('#demoTv').hidden = !IBS.demo;
+$('#demoTv button').onclick = async () => { const code = await IBS.simulateTv(); $('[name=code]').value = code; UI.toast('Voorbeeldcode van een tv: ' + code); };
+$('[data-step=code]').addEventListener('submit', async e => {
+  e.preventDefault(); const err = e.target.querySelector('.err'); err.textContent = '';
+  try{ cur = await IBS.lookupPair($('[name=code]').value); $('#pDev').textContent = cur.device; $('#pCode').textContent = 'Code ' + cur.code + ' · zojuist'; show('bevestig'); }
+  catch(x){ err.textContent = x.message; }
+});
+$('[data-step=bevestig]').addEventListener('submit', async e => {
+  e.preventDefault();
+  try{ await IBS.confirmPair(cur.code); show('klaar'); }catch(x){ UI.toast(x.message, false); show('code'); }
+});
+}
+</script>
+</body>
+</html>

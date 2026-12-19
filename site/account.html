@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inloggen · IBStv</title>
+<link rel="icon" href="img/icoon.png">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="mark" href="index.html"><i></i><span>IBS<em>tv</em></span></a>
+  <div class="act"><a class="btn ghost sm" href="index.html">Terug naar de site</a></div>
+</div></header>
+
+<main class="auth">
+  <!-- Inloggen -->
+  <form class="box" data-step="inloggen">
+    <h1>Inloggen</h1>
+    <p>Met je IBStv-account op de website en in de app.</p>
+    <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
+    <label class="field"><span>Wachtwoord</span><input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="row"><span></span><a class="link" href="#vergeten">Wachtwoord vergeten?</a></div>
+    <button class="btn wide" type="submit">Inloggen</button>
+    <div class="err" role="alert"></div>
+    <div class="or">nog geen account</div>
+    <a class="btn ghost wide" href="#maken">Account maken</a>
+  </form>
+
+  <!-- Account maken -->
+  <form class="box" data-step="maken" hidden>
+    <h1>Account maken</h1>
+    <p>Probeer IBStv 7 dagen gratis. Je hebt nog geen betaalgegevens nodig.</p>
+    <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
+    <label class="field"><span>Wachtwoord (minstens 8 tekens)</span><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="field"><span>Wachtwoord herhalen</span><input type="password" name="password2" autocomplete="new-password" minlength="8" required></label>
+    <p class="note" style="margin:4px 0 18px">Met een account ga je akkoord met de <a class="link" href="voorwaarden.html">voorwaarden</a> en het <a class="link" href="privacy.html">privacybeleid</a>.</p>
+    <button class="btn wide" type="submit">Account maken</button>
+    <div class="err" role="alert"></div>
+    <div class="or">al een account</div>
+    <a class="btn ghost wide" href="#inloggen">Inloggen</a>
+  </form>
+
+  <!-- Herstelcode (direct na account maken) -->
+  <form class="box" data-step="herstel" hidden>
+    <h1>Bewaar je herstelcode</h1>
+    <p>Vergeet je ooit je wachtwoord, dan krijg je met deze code je afspeellijsten terug. Je ziet hem maar één keer.</p>
+    <div class="codebox" id="recCode"></div>
+    <div class="row" style="margin:0 0 18px;gap:10px"><button class="btn ghost" type="button" style="flex:1" data-act="copy">Kopiëren</button><button class="btn ghost" type="button" style="flex:1" data-act="save">Opslaan als bestand</button></div>
+    <label class="row" style="justify-content:flex-start;gap:12px;margin:0 0 18px;cursor:pointer"><input type="checkbox" id="recOk" required style="width:20px;height:20px;accent-color:#9686FF"> Ik heb mijn herstelcode bewaard.</label>
+    <button class="btn wide" type="submit">Naar mijn account</button>
+  </form>
+
+  <!-- Wachtwoord vergeten -->
+  <div class="box" data-step="verstuurd" hidden>
+    <h1>Kijk in je mail</h1>
+    <p id="sentText">Als er een account is met dit e-mailadres, krijg je een mail met een link om een nieuw wachtwoord te kiezen.</p>
+    <a class="btn wide" id="demoLink" href="#nieuw" hidden>Open de link uit de mail (voorbeeld)</a>
+    <div class="or">klaar</div>
+    <a class="btn ghost wide" href="#inloggen">Naar inloggen</a>
+  </div>
+
+  <form class="box" data-step="vergeten" hidden>
+    <h1>Wachtwoord vergeten</h1>
+    <p>Vul je e-mailadres in. Je krijgt een link om een nieuw wachtwoord te kiezen.</p>
+    <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
+    <button class="btn wide" type="submit">Stuur de link</button>
+    <div class="err" role="alert"></div>
+    <div class="or">weet je hem weer</div>
+    <a class="btn ghost wide" href="#inloggen">Inloggen</a>
+  </form>
+
+  <!-- Nieuw wachtwoord (via de link in de mail) -->
+  <form class="box" data-step="nieuw" hidden>
+    <h1>Nieuw wachtwoord</h1>
+    <p>Kies een nieuw wachtwoord. Met je herstelcode krijg je ook je afspeellijsten terug.</p>
+    <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
+    <label class="field"><span>Nieuw wachtwoord</span><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="field"><span>Herstelcode (mag leeg)</span><input name="recovery" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>
+    <p class="note" style="margin:0 0 18px">Zonder herstelcode blijven je voortgang en favorieten bewaard. Je afspeellijsten voer je daarna opnieuw in.</p>
+    <button class="btn wide" type="submit">Wachtwoord opslaan</button>
+    <div class="err" role="alert"></div>
+  </form>
+</main>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const show = s => { document.querySelectorAll('[data-step]').forEach(f => f.hidden = f.dataset.step !== s); };
+function step(){
+  let s = (location.hash || '#inloggen').slice(1);
+  if(s === 'herstel' && !sessionStorage.getItem('ibs.rec')) s = 'inloggen';
+  if(!document.querySelector(`[data-step="${s}"]`)) s = 'inloggen';
+  if(s === 'inloggen' && IBS.user()){ location.href = 'mijn.html'; return; }
+  show(s);
+  if(s === 'herstel') $('#recCode').textContent = sessionStorage.getItem('ibs.rec') || '';
+  if(s === 'nieuw'){ const i = document.querySelector('[data-step=nieuw] [name=email]'); if(i && !i.value) i.value = sessionStorage.getItem('ibs.resetMail') || ''; }
+  const f = document.querySelector(`[data-step="${s}"] input`); if(f) setTimeout(() => f.focus(), 30);
+}
+addEventListener('hashchange', step); step();
+
+function form(name, fn){
+  const f = document.querySelector(`[data-step="${name}"]`);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = f.querySelector('.err'), b = f.querySelector('[type=submit]');
+    if(err) err.textContent = '';
+    b.disabled = true;
+    try{ await fn(Object.fromEntries(new FormData(f)), f); }
+    catch(x){ if(err) err.textContent = x.message; else UI.toast(x.message, false); }
+    b.disabled = false;
+  });
+}
+const after = () => { const a = sessionStorage.getItem('ibs.after'); sessionStorage.removeItem('ibs.after'); location.href = a || 'mijn.html'; };
+form('inloggen', async v => { await IBS.signIn(v.email, v.password); after(); });
+form('maken', async v => {
+  if(v.password !== v.password2) throw new Error('De wachtwoorden zijn niet hetzelfde.');
+  const r = await IBS.signUp(v.email, v.password);
+  sessionStorage.setItem('ibs.rec', r.recoveryCode);
+  location.hash = '#herstel';
+});
+$('#recCode').textContent = sessionStorage.getItem('ibs.rec') || '';
+$('[data-act=copy]').onclick = () => UI.copy($('#recCode').textContent);
+$('[data-act=save]').onclick = () => {
+  const blob = new Blob([`IBStv herstelcode\n\n${$('#recCode').textContent}\n\nBewaar deze code goed. Hiermee krijg je je afspeellijsten terug als je je wachtwoord vergeet.\n`], {type: 'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'IBStv-herstelcode.txt'; a.click();
+  setTimeout(() => UI.toast('Lukt opslaan hier niet? Kopieer de code dan, of maak een schermafbeelding.'), 600);
+};
+form('herstel', async () => {
+  if(!$('#recOk').checked) throw new Error('Vink aan dat je de herstelcode hebt bewaard.');
+  sessionStorage.removeItem('ibs.rec'); after();
+});
+form('vergeten', async v => {
+  const r = await IBS.requestReset(v.email);
+  sessionStorage.setItem('ibs.resetMail', v.email);
+  $('#demoLink').hidden = !r.demoLink;
+  location.hash = '#verstuurd'; show('verstuurd');
+});
+form('nieuw', async v => {
+  const r = await IBS.resetPassword(v.email, v.password, v.recovery);
+  sessionStorage.setItem('ibs.msg', r.playlistsKept ? 'Nieuw wachtwoord opgeslagen. Je afspeellijsten zijn er nog.' : 'Nieuw wachtwoord opgeslagen. Voeg je afspeellijsten opnieuw toe.');
+  location.href = 'mijn.html';
+});
+const rm = sessionStorage.getItem('ibs.resetMail'); if(rm){ const i = document.querySelector('[data-step=nieuw] [name=email]'); if(i) i.value = rm; }
+}
+</script>
+</body>
+</html>
