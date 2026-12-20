@@ -260,7 +260,8 @@ const API = {
   async adminNextStep(onLoad){
     const st = chk(await sb.rpc('admin_status'));
     if(!st.admin){ if(onLoad) return {step: 'none'}; await sb.auth.signOut({scope: 'local'}); fail('Dit account is geen beheerder.'); }
-    if(st.aal === 'aal2'){ try{ SS.setItem('ibs.admin', '1'); }catch(e){} return {step: 'ok'}; }
+    // Tweestaps-inloggen staat aan of uit via app_settings.admin_mfa (nu uit)
+    if(st.aal === 'aal2' || !st.mfa){ try{ SS.setItem('ibs.admin', '1'); }catch(e){} return {step: 'ok'}; }
     const f = chk(await sb.auth.mfa.listFactors());
     const totp = (f.all || []).filter(x => x.factor_type === 'totp');
     const ready = totp.find(x => x.status === 'verified');
@@ -279,7 +280,7 @@ const API = {
   },
   async adminCheck(){
     if(!uid()) return false;
-    const r = await sb.rpc('admin_status'); const ok = !r.error && r.data && r.data.admin && r.data.aal === 'aal2';
+    const r = await sb.rpc('admin_status'); const ok = !r.error && r.data && r.data.admin && (r.data.aal === 'aal2' || !r.data.mfa);
     try{ ok ? SS.setItem('ibs.admin', '1') : SS.removeItem('ibs.admin'); }catch(e){}
     return ok;
   },
