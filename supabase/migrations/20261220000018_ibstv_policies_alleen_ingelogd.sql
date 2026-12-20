@@ -1,0 +1,31 @@
+drop policy "beheer wijzigt prijzen" on public.app_settings;
+drop policy "beheer ziet beheerders" on public.admins;
+drop policy "eigen profiel lezen" on public.profiles;
+drop policy "eigen profiel wijzigen" on public.profiles;
+drop policy "eigen abonnement lezen" on public.subscriptions;
+drop policy "eigen facturen lezen" on public.invoices;
+drop policy "eigen afspeellijsten" on public.playlists;
+drop policy "beheer ziet namen afspeellijsten" on public.playlists;
+drop policy "eigen apparaten" on public.devices;
+drop policy "beheer ziet apparaten" on public.devices;
+drop policy "eigen voortgang" on public.progress;
+drop policy "eigen staat" on public.user_state;
+
+create policy "beheer wijzigt prijzen" on public.app_settings for update to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy "beheer ziet beheerders" on public.admins for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy "eigen profiel lezen" on public.profiles for select to authenticated using (id = (select auth.uid()) or (select public.is_admin()));
+create policy "eigen profiel wijzigen" on public.profiles for update to authenticated using (id = (select auth.uid()) or (select public.is_admin())) with check (id = (select auth.uid()) or (select public.is_admin()));
+create policy "eigen abonnement lezen" on public.subscriptions for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy "eigen facturen lezen" on public.invoices for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy "afspeellijsten lezen" on public.playlists for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy "afspeellijsten toevoegen" on public.playlists for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "afspeellijsten wijzigen" on public.playlists for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "afspeellijsten verwijderen" on public.playlists for delete to authenticated using (user_id = (select auth.uid()));
+create policy "apparaten lezen" on public.devices for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+create policy "apparaten toevoegen" on public.devices for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "apparaten wijzigen" on public.devices for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "apparaten verwijderen" on public.devices for delete to authenticated using (user_id = (select auth.uid()));
+create policy "eigen voortgang" on public.progress for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "eigen staat" on public.user_state for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+create index if not exists tv_pairings_user on public.tv_pairings(user_id);

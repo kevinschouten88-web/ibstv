@@ -49,7 +49,7 @@ const VIEWS = {
         <a class="card" href="#apparaten" style="text-decoration:none"><h3>Apparaten</h3><div class="big">${devs.length}</div><div class="meta">${devs[0] ? 'Laatst gebruikt: ' + esc(devs[0].name) : ''}</div></a>
         <a class="card" href="#afspeellijsten" style="text-decoration:none"><h3>Afspeellijsten</h3><div class="big">${pls.length}</div><div class="meta">${pls.length ? 'Versleuteld bewaard' : 'Nog geen afspeellijsten'}</div></a>
         <div class="card wide"><h3>Verder kijken</h3>${res ? `<div class="resume"><div class="po"></div><div><b>${esc(res.title)}</b> <span class="tag">${esc(res.ep)}</span><div class="meta">Gestopt op de ${esc(res.where)}, ${F.when(res.at)}</div><div class="prog"><i style="width:${res.pct}%"></i></div></div></div>` : '<div class="empty">Nog niets bekeken.</div>'}
-          <p class="note" style="margin-top:14px">Voorbeeld: in de echte versie komt dit uit de apps.</p></div>
+          ${IBS.demo ? '<p class="note" style="margin-top:14px">Voorbeeld: in de echte versie komt dit uit de apps.</p>' : ''}</div>
         <div class="card"><h3>Tv koppelen</h3><div class="meta" style="margin:0 0 14px">Staat er een code op je tv? Vul hem hier in.</div><a class="btn sm" href="tv.html">Code invullen</a></div>
       </div>`;
   },
@@ -160,6 +160,7 @@ async function unlockDlg(){
 async function pay(plan){
   const price = plan === 'year' ? '€49,99 per jaar' : '€4,99 per maand', sub = await IBS.subscription();
   const after = sub && sub.status === 'trial' ? ` De eerste betaling is na je proefperiode, op ${esc(F.date(sub.until))}.` : '';
+  if(!IBS.demo){ toast('Betalen kan binnenkort. Tot die tijd kijk je gratis met je proefperiode.'); return; }
   const r = await ask({title: 'Betalen (voorbeeld)', text: `Je kiest <b>${price}</b>.${after}<br><br>Straks ga je hier naar de betaalpagina van Stripe of Mollie, met iDEAL, creditcard of automatische incasso. In dit voorbeeld slaagt de betaling meteen.`,
     ok: 'Betaling nabootsen', run: () => IBS.checkout(plan)});
   if(r){ toast('Gelukt: je abonnement is actief.'); tab(); }

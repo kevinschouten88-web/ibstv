@@ -83,7 +83,7 @@
     <div class="err" role="alert"></div>
   </form>
 </main>
-<script src="js/api.js"></script>
+<script src="js/config.js"></script><script src="js/vendor/supabase.js"></script><script src="js/api.js"></script><script src="js/api-supabase.js"></script>
 <script src="js/ui.js"></script>
 <script>
 {
@@ -93,13 +93,24 @@ function step(){
   let s = (location.hash || '#inloggen').slice(1);
   if(s === 'herstel' && !SS.getItem('ibs.rec')) s = 'inloggen';
   if(!document.querySelector(`[data-step="${s}"]`)) s = 'inloggen';
-  if(s === 'inloggen' && IBS.user()){ location.href = 'mijn.html'; return; }
+  if(s === 'inloggen' && IBS.user() && !IBS.fromMail?.()){ location.href = 'mijn.html'; return; }
   show(s);
   if(s === 'herstel') $('#recCode').textContent = SS.getItem('ibs.rec') || '';
   if(s === 'nieuw'){ const i = document.querySelector('[data-step=nieuw] [name=email]'); if(i && !i.value) i.value = SS.getItem('ibs.resetMail') || ''; }
   const f = document.querySelector(`[data-step="${s}"] input`); if(f) setTimeout(() => f.focus(), 30);
 }
-addEventListener('hashchange', step); step();
+addEventListener('hashchange', step);
+// Terug van een link uit de mail (#access_token=...): wachten tot de sessie er is
+if(/access_token=|error_description=/.test(location.hash)){
+  const bad = /error_description=([^&]*)/.exec(location.hash);
+  IBS.ready.then(() => setTimeout(() => {
+    const k = IBS.fromMail?.();
+    if(bad){ history.replaceState(null, '', location.pathname + '#inloggen'); step(); UI.toast('Deze link werkt niet meer. Vraag een nieuwe aan.', false); }
+    else if(k === 'recovery'){ history.replaceState(null, '', location.pathname + '#nieuw'); step(); }
+    else { SS.setItem('ibs.msg', 'Je e-mailadres is bevestigd. Welkom bij IBStv!'); location.replace('mijn.html'); }
+  }, 50));
+} else step();
+if(!IBS.demo){ $('#demoKlant').hidden = true; }
 
 function form(name, fn){
   const f = document.querySelector(`[data-step="${name}"]`);
@@ -123,6 +134,7 @@ form('maken', async v => {
   if(v.password !== v.password2) throw new Error('De wachtwoorden zijn niet hetzelfde.');
   const r = await IBS.signUp(v.email, v.password);
   SS.setItem('ibs.rec', r.recoveryCode);
+  if(r.confirm) SS.setItem('ibs.confirm', r.email); else SS.removeItem('ibs.confirm');
   location.hash = '#herstel';
 });
 $('#recCode').textContent = SS.getItem('ibs.rec') || '';
@@ -134,7 +146,10 @@ $('[data-act=save]').onclick = () => {
 };
 form('herstel', async () => {
   if(!$('#recOk').checked) throw new Error('Vink aan dat je de herstelcode hebt bewaard.');
-  SS.removeItem('ibs.rec'); after();
+  SS.removeItem('ibs.rec');
+  const cm = SS.getItem('ibs.confirm');
+  if(cm){ SS.removeItem('ibs.confirm'); $('#sentText').textContent = `We hebben een mail gestuurd naar ${cm}. Klik op de link in die mail om je account te bevestigen. Daarna kun je inloggen.`; location.hash = '#verstuurd'; show('verstuurd'); return; }
+  after();
 });
 form('vergeten', async v => {
   const r = await IBS.requestReset(v.email);
@@ -144,6 +159,7 @@ form('vergeten', async v => {
 });
 form('nieuw', async v => {
   const r = await IBS.resetPassword(v.email, v.password, v.recovery);
+  if(r.recoveryCode){ SS.setItem('ibs.rec', r.recoveryCode); SS.setItem('ibs.msg', 'Nieuw wachtwoord opgeslagen. Voeg je afspeellijsten opnieuw toe.'); location.hash = '#herstel'; return; }
   SS.setItem('ibs.msg', r.playlistsKept ? 'Nieuw wachtwoord opgeslagen. Je afspeellijsten zijn er nog.' : 'Nieuw wachtwoord opgeslagen. Voeg je afspeellijsten opnieuw toe.');
   location.href = 'mijn.html';
 });

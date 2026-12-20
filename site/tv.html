@@ -33,7 +33,7 @@
     <div class="row" style="gap:10px;margin:0"><a class="btn ghost" style="flex:1" href="mijn.html">Niet ik</a><button class="btn" style="flex:1" type="submit">Inloggen op tv</button></div>
   </form>
 </main>
-<script src="js/api.js"></script>
+<script src="js/config.js"></script><script src="js/vendor/supabase.js"></script><script src="js/api.js"></script><script src="js/api-supabase.js"></script>
 <script src="js/ui.js"></script>
 <script>
 {
@@ -41,7 +41,7 @@ const $ = s => document.querySelector(s), show = n => document.querySelectorAll(
 if(!IBS.user()){ SS.setItem('ibs.after', location.href); location.replace('account.html'); }
 let cur = null;
 const c = new URLSearchParams(location.search).get('c'); if(c) $('[name=code]').value = c;
-$('#demoTv').hidden = !IBS.demo;
+$('#demoTv').hidden = !IBS.demo && !IBS.testTv;
 $('#demoTv button').onclick = async () => { const code = await IBS.simulateTv(); $('[name=code]').value = code; UI.toast('Voorbeeldcode van een tv: ' + code); };
 $('[data-step=code]').addEventListener('submit', async e => {
   e.preventDefault(); const err = e.target.querySelector('.err'); err.textContent = '';
@@ -50,6 +50,10 @@ $('[data-step=code]').addEventListener('submit', async e => {
 });
 $('[data-step=bevestig]').addEventListener('submit', async e => {
   e.preventDefault();
+  if(!(await IBS.unlocked())){
+    const ok = await UI.ask({title: 'Wachtwoord invullen', text: 'Dan kan de tv je versleutelde afspeellijsten openen.', ok: 'Doorgaan', fields: [{name: 'pw', label: 'Wachtwoord', type: 'password', auto: 'current-password'}], run: v => IBS.unlock(v.pw)});
+    if(!ok) return;
+  }
   try{ await IBS.confirmPair(cur.code); show('klaar'); }catch(x){ UI.toast(x.message, false); show('code'); }
 });
 }

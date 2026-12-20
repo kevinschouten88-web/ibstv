@@ -13,9 +13,11 @@ function gate(){
   $('#gate').hidden = ok; $('#adm').hidden = !ok; $('#aOut').hidden = !ok;
   if(ok) route();
 }
-$('#aLogin').addEventListener('submit', e => {
+$('#aLogin').addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
-  try{ IBS.adminSignIn(v.email || '', v.password || ''); gate(); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
+  const b = e.target.querySelector('[type=submit]'); b.disabled = true;
+  try{ await IBS.adminSignIn(v.email || '', v.password || ''); gate(); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
+  b.disabled = false;
 });
 $('#aDemo').onclick = () => { IBS.adminDemo(); gate(); };
 $('#aOut').onclick = () => { IBS.adminSignOut(); location.hash = ''; gate(); };
@@ -25,7 +27,8 @@ async function route(){
   const h = (location.hash || '#dashboard').slice(1), [tab, id] = h.split('-k-');
   const t = ['dashboard', 'klanten', 'betalingen', 'instellingen'].includes(tab) ? tab : 'dashboard';
   document.querySelectorAll('.side nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + t));
-  const users = await IBS.adminUsers();
+  let users;
+  try{ users = await IBS.adminUsers(); }catch(x){ $('#view').innerHTML = `<h1>Kan de gegevens niet laden</h1><p class="sub">${esc(x.message)}</p>`; return; }
   if(t === 'klanten' && id) return klant($('#view'), users.find(u => u.id === id));
   V[t]($('#view'), users);
 }
@@ -89,8 +92,8 @@ const V = {
     el.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#klanten-k-' + r.dataset.id);
   },
 
-  instellingen(el){
-    const s = IBS.adminSettings();
+  async instellingen(el){
+    const s = await IBS.adminSettings();
     el.innerHTML = `<h1>Instellingen</h1><p class="sub">Prijzen en proefperiode. In dit voorbeeld veranderen ze alleen hier; straks stel je de prijzen in bij Stripe of Mollie.</p>
       <form class="panel" id="setf" style="padding:22px;max-width:520px">
         <label class="field"><span>Prijs per maand (€)</span><input name="month" type="number" step="0.01" min="0" value="${s.month}"></label>
@@ -130,11 +133,18 @@ function klant(el, u){
     refund: ['Laatste factuur terugbetalen?', 'Straks gaat de terugbetaling via Stripe of Mollie.', 'Terugbetalen'], delete: ['Account definitief verwijderen?', 'Account, voortgang, favorieten en afspeellijsten worden gewist. Dit kan niet ongedaan worden.', 'Verwijderen']};
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
-    if(a === 'reset'){ toast(`Voorbeeld: straks krijgt ${u.email} een mail om een nieuw wachtwoord te kiezen.`); return; }
+    if(a === 'reset'){ if(IBS.demo){ toast(`Voorbeeld: straks krijgt ${u.email} een mail om een nieuw wachtwoord te kiezen.`); return; }
+      try{ await IBS.adminResetMail(u.email); toast(`${u.email} krijgt een mail om een nieuw wachtwoord te kiezen.`); }catch(x){ toast(x.message, false); } return; }
     const [t, x, ok] = labels[a];
     const r = await ask({title: t, text: esc(x), ok, danger: a === 'delete' || a === 'block' && !u.blocked, run: () => IBS.adminAction(u.id, a)});
     if(r){ toast('Gedaan.'); if(a === 'delete') location.hash = '#klanten'; else route(); }
   });
 }
-gate();
+// Echte site: de beheerderssessie na herladen opnieuw controleren
+if(!IBS.demo){
+  $('#aDemo').hidden = true; $('#aDemo').previousElementSibling.hidden = true;
+  const f = $('#aLogin'); f.email.value = ''; f.password.value = ''; f.querySelector('.note').textContent = 'Log in met je IBStv-account. Alleen accounts met de rol beheerder komen erin.';
+  document.querySelectorAll('#adm .note').forEach(n => { if(/Voorbeeld/.test(n.textContent)) n.hidden = true; });
+  if(IBS.user()) IBS.adminCheck().then(gate); else gate();
+} else gate();
 }

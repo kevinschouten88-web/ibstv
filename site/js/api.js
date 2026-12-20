@@ -275,7 +275,10 @@ const API = {
 
   resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); SS.clear(); }catch(e){} }
 };
+API.ready = Promise.resolve();
 window.IBS = API;
+// Gedeeld met de echte achterkant (api-supabase.js)
+window.IBS_crypto = {wrap, unwrap, newDataKey, seal, open, newRecoveryCode, normCode, keepKey, sessionKey, b64, unb64, thisDevice};
 window.IBS_fmt = {
   date: t => new Date(t).toLocaleDateString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric'}),
   when: t => { const d = new Date(t), now = new Date(), y = new Date(now - DAY);
