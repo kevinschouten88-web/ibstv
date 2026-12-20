@@ -56,6 +56,29 @@ function newRecoveryCode(){
 }
 const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/.{1,5}/g)?.join('-') || '';
 
+// Wachtwoordcontrole: lang genoeg, niet te voorspelbaar, en niet bekend uit datalekken.
+// De lekcheck (Have I Been Pwned) stuurt alleen de eerste 5 tekens van een hash; het wachtwoord zelf verlaat de browser nooit.
+const WEAK = ['wachtwoord','password','welkom','qwerty','azerty','iptv','ibstv','123456','letmein','geheim','voetbal','ajax','feyenoord','psv'];
+async function checkPassword(pw, email){
+  pw = String(pw || '');
+  if(pw.length < 10) throw new Error('Kies een wachtwoord van minstens 10 tekens.');
+  if(pw.length > 128) throw new Error('Kies een wachtwoord van hoogstens 128 tekens.');
+  const low = pw.toLowerCase(), name = String(email || '').toLowerCase().split('@')[0];
+  if(name.length >= 3 && low.includes(name)) throw new Error('Gebruik je e-mailadres niet in je wachtwoord.');
+  if(/^(.)\1+$/.test(pw) || new Set(pw).size < 5) throw new Error('Dit wachtwoord is te voorspelbaar. Gebruik meer verschillende tekens.');
+  if(WEAK.some(w => low.replace(/[^a-z0-9]/g, '').startsWith(w) && low.length < w.length + 6)) throw new Error('Dit wachtwoord is te makkelijk te raden. Kies iets persoonlijkers, bijvoorbeeld een paar losse woorden.');
+  try{
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-1', enc.encode(pw)))].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch('https://api.pwnedpasswords.com/range/' + h.slice(0, 5), {headers: {'Add-Padding': 'true'}, signal: ctl.signal});
+    clearTimeout(tm);
+    if(r.ok){
+      const hit = (await r.text()).split('\n').find(l => l.startsWith(h.slice(5) + ':'));
+      if(hit && +hit.split(':')[1] > 0) throw new Error('Dit wachtwoord komt voor in bekende datalekken. Kies een ander wachtwoord.');
+    }
+  }catch(e){ if(e && /datalekken/.test(e.message)) throw e; } // geen verbinding met de lekcheck: niet tegenhouden
+}
+
 // Datasleutel van deze sessie (zolang het tabblad open is)
 async function keepKey(dk){ try{ SS.setItem('ibs.dk', b64(await crypto.subtle.exportKey('raw', dk))); }catch(e){} }
 async function sessionKey(){
@@ -80,7 +103,7 @@ const API = {
   async signUp(email, password){
     email = email.trim().toLowerCase();
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Vul een geldig e-mailadres in.');
-    if(password.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    if(!this._skipPw) await checkPassword(password, email);
     const d = db();
     if(Object.values(d.users).some(u => u.email === email)) fail('Er is al een account met dit e-mailadres. Log in of kies "Wachtwoord vergeten".');
     const dk = await newDataKey(), code = newRecoveryCode(), id = 'u' + Date.now().toString(36);
@@ -117,7 +140,7 @@ const API = {
     return {demoLink: u ? 'account.html#nieuw' : null, email};
   },
   async resetPassword(email, newPassword, recovery){
-    if(newPassword.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    await checkPassword(newPassword, email);
     email = email.trim().toLowerCase();
     const d = db(), u = Object.values(d.users).find(x => x.email === email);
     if(!u) fail('Dit e-mailadres is niet bekend.');
@@ -132,7 +155,7 @@ const API = {
   async changePassword(oldPw, newPw){
     const d = db(), u = d.users[me()];
     if(u.pw !== await sha(u.email + ':' + oldPw)) fail('Je huidige wachtwoord klopt niet.');
-    if(newPw.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    await checkPassword(newPw, u.email);
     const dk = await unwrap(u.keyPw, oldPw);
     u.pw = await sha(u.email + ':' + newPw); u.keyPw = await wrap(dk, newPw); save(d);
   },
@@ -215,7 +238,7 @@ const API = {
   async demoCustomer(){
     const email = 'demo@ibstv.nl', pw = 'demo1234';
     if(!Object.values(db().users).some(u => u.email === email)){
-      await this.signUp(email, pw);
+      this._skipPw = true; try{ await this.signUp(email, pw); }finally{ this._skipPw = false; }
       await this.addPlaylist({name: 'Thuis', server: 'http://line.provider.example:8080', user: 'voorbeeld', pass: 'geheim'});
       const d = db(), u = d.users[me()];
       u.devices.push({id: 'dtv', name: 'Samsung-tv', seen: Date.now() - 864e5 + 3600e3}, {id: 'dph', name: 'Android-telefoon', seen: Date.now() - 5 * 3600e3});
@@ -260,8 +283,11 @@ const API = {
     return Object.values(d.users).map(u => { if(u.sub && u.sub.status === 'trial' && u.sub.until < Date.now()) u.sub.status = 'expired'; return u; })
       .sort((a, b) => b.created - a.created); },
   async adminUser(id){ return db().users[id]; },
+  _log(d, target, action, detail){ (d.log = d.log || []).unshift({at: Date.now(), admin: 'beheer@ibstv.nl', target, action, detail}); d.log.length = Math.min(d.log.length, 200); },
+  async adminLog(){ return db().log || []; },
   async adminAction(id, act){
     const d = db(), u = d.users[id]; if(!u) fail('Klant niet gevonden.');
+    if(act !== 'refund') this._log(d, u.email, act === 'block' && u.blocked ? 'unblock' : act, null);
     if(act === 'trial7'){ u.sub = {status: 'trial', plan: null, until: Math.max(Date.now(), u.sub?.until || 0) + 7 * DAY}; }
     else if(act === 'month'){ if(u.sub?.status === 'active' || u.sub?.status === 'canceled') u.sub.renews += 30 * DAY; else u.sub = {status: 'trial', plan: null, until: Math.max(Date.now(), u.sub?.until || 0) + 30 * DAY}; }
     else if(act === 'block'){ u.blocked = !u.blocked; }
@@ -274,6 +300,7 @@ const API = {
     const d = db(), u = d.users[id]; if(!u) fail('Klant niet gevonden.');
     const s = d.settings || {month: 4.99, year: 49.99}, t = until ? +new Date(until + 'T23:59:00') : 0;
     if(['trial', 'active', 'canceled'].includes(status) && !t) fail('Kies een datum.');
+    this._log(d, u.email, 'abonnement', {status, plan, tot: t});
     if(status === 'trial') u.sub = {status, plan: null, until: t};
     else if(status === 'expired') u.sub = {status, plan: null, until: Math.min(u.sub?.until || Date.now(), Date.now())};
     else { if(!['month', 'year'].includes(plan)) fail('Kies per maand of per jaar.');
@@ -281,14 +308,14 @@ const API = {
     save(d);
   },
   adminSettings(){ const d = db(); return d.settings || {month: 4.99, year: 49.99, trial: 7}; },
-  async saveAdminSettings(v){ const d = db(); d.settings = {month: +v.month, year: +v.year, trial: Math.round(+v.trial)}; if(!(d.settings.month > 0 && d.settings.year > 0 && d.settings.trial >= 0)) fail('Vul geldige bedragen en dagen in.'); save(d); },
+  async saveAdminSettings(v){ const d = db(); d.settings = {month: +v.month, year: +v.year, trial: Math.round(+v.trial)}; if(!(d.settings.month > 0 && d.settings.year > 0 && d.settings.trial >= 0)) fail('Vul geldige bedragen en dagen in.'); this._log(d, null, 'instellingen', {maand: d.settings.month, jaar: d.settings.year, proefdagen: d.settings.trial}); save(d); },
 
   resetDemo(){ try{ localStorage.removeItem(DB_KEY); localStorage.removeItem('ibs.demo.me'); SS.clear(); }catch(e){} }
 };
 API.ready = Promise.resolve();
 window.IBS = API;
 // Gedeeld met de echte achterkant (api-supabase.js)
-window.IBS_crypto = {wrap, unwrap, newDataKey, seal, open, newRecoveryCode, normCode, keepKey, sessionKey, b64, unb64, thisDevice};
+window.IBS_crypto = {checkPassword, wrap, unwrap, newDataKey, seal, open, newRecoveryCode, normCode, keepKey, sessionKey, b64, unb64, thisDevice};
 window.IBS_fmt = {
   date: t => new Date(t).toLocaleDateString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric'}),
   when: t => { const d = new Date(t), now = new Date(), y = new Date(now - DAY);

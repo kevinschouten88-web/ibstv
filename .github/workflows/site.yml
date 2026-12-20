@@ -2,7 +2,7 @@ name: Website (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'tools/site_csp.py', '.github/workflows/site.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,8 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Beveiligingsinstellingen toevoegen
+        run: |
+          cp -r site _site
+          python3 tools/site_csp.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: d
         uses: actions/deploy-pages@v4

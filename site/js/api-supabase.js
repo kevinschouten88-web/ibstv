@@ -8,7 +8,7 @@
 const C = window.IBS_CONFIG;
 if(!C || C.backend !== 'supabase') return;
 if(!window.supabase || !window.IBS_crypto){ console.error('IBStv: Supabase-bibliotheek niet geladen'); return; }
-const {wrap, unwrap, newDataKey, seal, open, newRecoveryCode, normCode, keepKey, sessionKey, b64, thisDevice} = IBS_crypto;
+const {checkPassword, wrap, unwrap, newDataKey, seal, open, newRecoveryCode, normCode, keepKey, sessionKey, b64, thisDevice} = IBS_crypto;
 
 const REF = new URL(C.supabaseUrl).hostname.split('.')[0], TOKEN_KEY = `sb-${REF}-auth-token`;
 const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit'}});
@@ -25,9 +25,10 @@ function nl(e){
   if(/banned/i.test(m)) return 'Dit account is geblokkeerd. Neem contact op met IBStv.';
   if(/already registered|already been registered|user already exists/i.test(m)) return 'Er is al een account met dit e-mailadres. Log in of kies "Wachtwoord vergeten".';
   if(/rate limit|too many|security purposes/i.test(m)) return 'Even te veel pogingen. Probeer het over een paar minuten opnieuw.';
-  if(/password should be at least|weak password/i.test(m)) return 'Kies een sterker wachtwoord van minstens 8 tekens.';
+  if(/password should be at least|weak password/i.test(m)) return 'Kies een sterker wachtwoord van minstens 10 tekens.';
   if(/not authorized|email address .* invalid/i.test(m)) return 'Naar dit e-mailadres kunnen we nu nog geen mail sturen.';
   if(/same password|different from the old/i.test(m)) return 'Kies een ander wachtwoord dan je huidige.';
+  if(/captcha/i.test(m)) return 'De controle "ik ben geen robot" is mislukt. Probeer het opnieuw.';
   if(/failed to fetch|network/i.test(m)) return 'Geen verbinding met IBStv. Controleer je internet en probeer het opnieuw.';
   return m || 'Er ging iets mis. Probeer het opnieuw.';
 }
@@ -46,11 +47,30 @@ async function touchDevice(){
 }
 
 async function profile(){ return chk(await sb.from('profiles').select('id,email,created_at,key_pw,key_rc,blocked').eq('id', await needUser().then(u => u.id)).single()); }
+// Wachtwoord controleren zonder opnieuw in te loggen: alleen het juiste wachtwoord opent de ingepakte sleutel
 async function verifyPassword(pw){
-  const u = await needUser();
-  const r = await sb.auth.signInWithPassword({email: u.email, password: pw});
-  if(r.error) fail(/invalid login/i.test(r.error.message) ? 'Je wachtwoord klopt niet.' : nl(r.error));
+  const u = await needUser(), p = await profile();
+  await dkFromPassword(p, pw);
   return u;
+}
+
+// "Ik ben geen robot" (Cloudflare Turnstile), alleen als er een sitekey is ingesteld
+const CAP = {};
+if(C.captchaSiteKey){
+  window.ibsCaptchaReady = () => document.querySelectorAll('[data-captcha]').forEach((el, i) => {
+    CAP[i] = turnstile.render(el, {sitekey: C.captchaSiteKey, theme: 'dark', language: 'nl'}); el.dataset.cid = i; });
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=ibsCaptchaReady'; s.async = true;
+  document.head.appendChild(s);
+}
+function captcha(){
+  if(!C.captchaSiteKey) return undefined;
+  const el = [...document.querySelectorAll('[data-captcha]')].find(x => x.offsetParent !== null);
+  if(!el || !window.turnstile || el.dataset.cid == null) fail('De controle "ik ben geen robot" laadt nog. Probeer het zo opnieuw.');
+  const t = turnstile.getResponse(CAP[el.dataset.cid]);
+  if(!t) fail('Bevestig eerst dat je geen robot bent.');
+  setTimeout(() => { try{ turnstile.reset(CAP[el.dataset.cid]); }catch(e){} }, 0);
+  return t;
 }
 async function dkFromPassword(p, pw){
   try{ return await unwrap(p.key_pw, pw); }catch(e){ fail('Je wachtwoord klopt niet.'); }
@@ -71,10 +91,10 @@ const API = {
   async signUp(email, password){
     email = email.trim().toLowerCase();
     if(!okMail(email)) fail('Vul een geldig e-mailadres in.');
-    if(password.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
+    await checkPassword(password, email);
     const dk = await newDataKey(), code = newRecoveryCode();
     const key_pw = await wrap(dk, password), key_rc = await wrap(dk, normCode(code));
-    const d = chk(await sb.auth.signUp({email, password, options: {emailRedirectTo: base() + 'account.html', data: {key_pw, key_rc}}}));
+    const d = chk(await sb.auth.signUp({email, password, options: {emailRedirectTo: base() + 'account.html', data: {key_pw, key_rc}, captchaToken: captcha()}}));
     // Supabase zegt bij een bestaand adres soms niets (om adressen niet te verraden): dan is er geen nieuwe identiteit
     if(d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0) fail('Er is al een account met dit e-mailadres. Log in of kies "Wachtwoord vergeten".');
     await keepKey(dk);
@@ -84,7 +104,7 @@ const API = {
 
   async signIn(email, password){
     email = email.trim().toLowerCase();
-    chk(await sb.auth.signInWithPassword({email, password}));
+    chk(await sb.auth.signInWithPassword({email, password, options: {captchaToken: captcha()}}));
     const p = await profile();
     if(p.blocked){ await sb.auth.signOut({scope: 'local'}); fail('Dit account is geblokkeerd. Neem contact op met IBStv.'); }
     if(p.key_pw){ try{ await keepKey(await unwrap(p.key_pw, password)); }catch(e){} }
@@ -108,14 +128,14 @@ const API = {
   async requestReset(email){
     email = email.trim().toLowerCase();
     if(!okMail(email)) fail('Vul een geldig e-mailadres in.');
-    chk(await sb.auth.resetPasswordForEmail(email, {redirectTo: base() + 'account.html'}));
+    chk(await sb.auth.resetPasswordForEmail(email, {redirectTo: base() + 'account.html', captchaToken: captcha()}));
     return {demoLink: null, email};
   },
   // Na de link uit de mail: nieuw wachtwoord, en met de herstelcode blijven de afspeellijsten bewaard
   async resetPassword(email, newPassword, rec){
-    if(newPassword.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
     const {data} = await sb.auth.getSession();
     if(!data.session) fail('Open eerst de link uit de mail. Die is een uur geldig.');
+    await checkPassword(newPassword, data.session.user.email);
     const p = await profile();
     let dk = null, kept = false, code = null, key_rc = p.key_rc;
     if(rec){ try{ dk = await unwrap(p.key_rc, normCode(rec)); kept = true; }catch(e){ fail('Deze herstelcode klopt niet. Controleer hem, of laat het veld leeg.'); } }
@@ -128,8 +148,8 @@ const API = {
   },
 
   async changePassword(oldPw, newPw){
-    if(newPw.length < 8) fail('Kies een wachtwoord van minstens 8 tekens.');
-    await verifyPassword(oldPw);
+    const me0 = await verifyPassword(oldPw);
+    await checkPassword(newPw, me0.email);
     const p = await profile(), dk = await dkFromPassword(p, oldPw);
     chk(await sb.auth.updateUser({password: newPw}));
     chk(await sb.from('profiles').update({key_pw: await wrap(dk, newPw)}).eq('id', p.id));
@@ -231,14 +251,42 @@ const API = {
 
   // ---------- Beheer: alleen accounts die in de tabel "admins" staan ----------
   adminSignedIn(){ try{ return !!uid() && SS.getItem('ibs.admin') === '1'; }catch(e){ return false; } },
+  // Inloggen in twee stappen: wachtwoord, daarna een code uit een app (verplicht; de database controleert dit ook)
   async adminSignIn(email, password){
     email = String(email || '').trim().toLowerCase();
-    chk(await sb.auth.signInWithPassword({email, password}));
-    const ok = chk(await sb.rpc('is_admin'));
-    if(!ok){ await sb.auth.signOut({scope: 'local'}); fail('Dit account is geen beheerder.'); }
-    try{ SS.setItem('ibs.admin', '1'); }catch(e){}
+    chk(await sb.auth.signInWithPassword({email, password, options: {captchaToken: captcha()}}));
+    return this.adminNextStep();
   },
-  async adminCheck(){ if(!uid()) return false; const r = await sb.rpc('is_admin'); const ok = !r.error && r.data === true; try{ ok ? SS.setItem('ibs.admin', '1') : SS.removeItem('ibs.admin'); }catch(e){} return ok; },
+  async adminNextStep(onLoad){
+    const st = chk(await sb.rpc('admin_status'));
+    if(!st.admin){ if(onLoad) return {step: 'none'}; await sb.auth.signOut({scope: 'local'}); fail('Dit account is geen beheerder.'); }
+    if(st.aal === 'aal2'){ try{ SS.setItem('ibs.admin', '1'); }catch(e){} return {step: 'ok'}; }
+    const f = chk(await sb.auth.mfa.listFactors());
+    const totp = (f.all || []).filter(x => x.factor_type === 'totp');
+    const ready = totp.find(x => x.status === 'verified');
+    if(ready) return {step: 'verify', factorId: ready.id};
+    for(const x of totp) await sb.auth.mfa.unenroll({factorId: x.id}); // half ingestelde pogingen opruimen
+    const e = chk(await sb.auth.mfa.enroll({factorType: 'totp', friendlyName: 'IBStv beheer ' + new Date().toISOString().slice(0, 10)}));
+    return {step: 'enroll', factorId: e.id, qr: e.totp.qr_code, secret: e.totp.secret};
+  },
+  async adminVerifyCode(factorId, code){
+    code = String(code || '').replace(/\D/g, '');
+    if(code.length !== 6) fail('Vul de 6 cijfers uit je app in.');
+    const r = await sb.auth.mfa.challengeAndVerify({factorId, code});
+    if(r.error) fail(/invalid|expired/i.test(r.error.message) ? 'Deze code klopt niet of is verlopen. Probeer de nieuwste code.' : nl(r.error));
+    await sb.auth.refreshSession();
+    return this.adminNextStep();
+  },
+  async adminCheck(){
+    if(!uid()) return false;
+    const r = await sb.rpc('admin_status'); const ok = !r.error && r.data && r.data.admin && r.data.aal === 'aal2';
+    try{ ok ? SS.setItem('ibs.admin', '1') : SS.removeItem('ibs.admin'); }catch(e){}
+    return ok;
+  },
+  async adminLog(){
+    return chk(await sb.from('admin_log').select('*').order('at', {ascending: false}).limit(200))
+      .map(l => ({at: ms(l.at), admin: l.admin_email, target: l.target_email, action: l.action, detail: l.detail}));
+  },
   adminDemo(){ fail('Alleen in de voorbeeldweergave.'); },
   adminSignOut(){ this.signOut(); },
   async adminUsers(){
@@ -261,7 +309,10 @@ const API = {
   async adminSetSub(id, {status, plan, until}){
     chk(await sb.rpc('admin_set_subscription', {p_user: id, p_status: status, p_plan: plan || null, p_until: until ? new Date(until + 'T23:59:00').toISOString() : null}));
   },
-  async adminResetMail(email){ chk(await sb.auth.resetPasswordForEmail(email, {redirectTo: base() + 'account.html'})); },
+  async adminResetMail(email){
+    if(C.captchaSiteKey) fail('Met de robotcontrole aan kan dit niet vanuit beheer. Laat de klant zelf "Wachtwoord vergeten" kiezen.');
+    chk(await sb.auth.resetPasswordForEmail(email, {redirectTo: base() + 'account.html'}));
+  },
   async adminSettings(){
     const s = chk(await sb.from('app_settings').select('*').eq('id', 1).single());
     return {month: +s.price_month, year: +s.price_year, trial: s.trial_days};

@@ -133,7 +133,7 @@ const VIEWS = {
       <div class="panel"><div class="item"><div class="tx"><b>Account verwijderen</b><small>Je account, voortgang, favorieten en afspeellijsten worden definitief verwijderd. Een lopend abonnement wordt eerst opgezegd.</small></div><button class="btn danger sm" type="button" data-a="del">Verwijderen</button></div></div>`;
     el.querySelector('[data-a=mail]').onclick = () => ask({title: 'E-mailadres wijzigen', text: 'Je krijgt een mail op het nieuwe adres om het te bevestigen.', ok: 'Bevestigingsmail sturen', fields: [{name: 'email', label: 'Nieuw e-mailadres', type: 'email'}], run: v => IBS.changeEmail(v.email)});
     el.querySelector('[data-a=pw]').onclick = async () => {
-      const r = await ask({title: 'Wachtwoord wijzigen', ok: 'Opslaan', fields: [{name: 'old', label: 'Huidig wachtwoord', type: 'password', auto: 'current-password'}, {name: 'nw', label: 'Nieuw wachtwoord (minstens 8 tekens)', type: 'password', auto: 'new-password'}],
+      const r = await ask({title: 'Wachtwoord wijzigen', ok: 'Opslaan', fields: [{name: 'old', label: 'Huidig wachtwoord', type: 'password', auto: 'current-password'}, {name: 'nw', label: 'Nieuw wachtwoord (minstens 10 tekens)', type: 'password', auto: 'new-password'}],
         run: v => IBS.changePassword(v.old, v.nw)});
       if(r) toast('Je wachtwoord is gewijzigd.');
     };

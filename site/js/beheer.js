@@ -15,17 +15,32 @@ function gate(){
 }
 $('#aLogin').addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
-  const b = e.target.querySelector('[type=submit]'); b.disabled = true;
-  try{ await IBS.adminSignIn(v.email || '', v.password || ''); gate(); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
+  const b = e.target.querySelector('[type=submit]'); b.disabled = true; e.target.querySelector('.err').textContent = '';
+  try{ step(await IBS.adminSignIn(v.email || '', v.password || '')); }catch(x){ e.target.querySelector('.err').textContent = x.message; }
   b.disabled = false;
 });
 $('#aDemo').onclick = () => { IBS.adminDemo(); gate(); };
+// Tweede stap: code uit een app (alleen op de echte site)
+let mfa = null;
+function step(r){
+  if(!r || r.step === 'ok' || r.step === 'none'){ $('#aMfa').hidden = true; $('#aLogin').hidden = false; gate(); return; }
+  mfa = r; $('#aLogin').hidden = true; $('#aMfa').hidden = false;
+  $('#aMfa [data-m=enroll]').hidden = r.step !== 'enroll'; $('#aMfa [data-m=verify]').hidden = r.step !== 'verify';
+  if(r.step === 'enroll'){ $('#mfaQr').src = r.qr; $('#mfaSecret').textContent = r.secret.replace(/(.{4})/g, '$1 ').trim(); }
+  const c = $('#aMfa [name=code]'); c.value = ''; setTimeout(() => c.focus(), 30);
+}
+$('#aMfa').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, err = f.querySelector('.err'), b = f.querySelector('[type=submit]'); err.textContent = ''; b.disabled = true;
+  try{ step(await IBS.adminVerifyCode(mfa.factorId, f.code.value)); }catch(x){ err.textContent = x.message; }
+  b.disabled = false;
+});
+$('#mfaBack').onclick = () => { IBS.signOut(); $('#aMfa').hidden = true; $('#aLogin').hidden = false; };
 $('#aOut').onclick = () => { IBS.adminSignOut(); location.hash = ''; gate(); };
 addEventListener('hashchange', () => IBS.adminSignedIn() && route());
 
 async function route(){
   const h = (location.hash || '#dashboard').slice(1), [tab, id] = h.split('-k-');
-  const t = ['dashboard', 'klanten', 'betalingen', 'instellingen'].includes(tab) ? tab : 'dashboard';
+  const t = ['dashboard', 'klanten', 'betalingen', 'instellingen', 'logboek'].includes(tab) ? tab : 'dashboard';
   document.querySelectorAll('.side nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + t));
   let users;
   try{ users = await IBS.adminUsers(); }catch(x){ $('#view').innerHTML = `<h1>Kan de gegevens niet laden</h1><p class="sub">${esc(x.message)}</p>`; return; }
@@ -34,6 +49,16 @@ async function route(){
 }
 
 const V = {
+  async logboek(el){
+    const NAMES = {trial7: 'Proefperiode +7 dagen', month: 'Maand gratis', block: 'Geblokkeerd', unblock: 'Gedeblokkeerd', cancel: 'Abonnement opgezegd', delete: 'Account verwijderd', abonnement: 'Abonnement ingesteld', instellingen: 'Prijzen gewijzigd'};
+    const STN = {trial: 'proefperiode', active: 'actief', canceled: 'opgezegd', expired: 'verlopen'};
+    const det = l => !l.detail ? '' : l.action === 'abonnement' ? `${STN[l.detail.status] || l.detail.status}${l.detail.plan && (l.detail.status === 'active' || l.detail.status === 'canceled') ? ', ' + (l.detail.plan === 'year' ? 'per jaar' : 'per maand') : ''}${l.detail.tot && l.detail.status !== 'expired' ? ', tot ' + F.date(l.detail.tot) : ''}`
+      : l.action === 'instellingen' ? `${F.euro(+l.detail.maand)} per maand, ${F.euro(+l.detail.jaar)} per jaar, ${l.detail.proefdagen} proefdagen` : '';
+    let log = [];
+    try{ log = await IBS.adminLog(); }catch(x){ el.innerHTML = `<h1>Logboek</h1><p class="sub">${esc(x.message)}</p>`; return; }
+    el.innerHTML = `<h1>Logboek</h1><p class="sub">Alles wat beheerders aan klanten en instellingen veranderen. Dit kan niemand wijzigen of wissen via de site.</p>
+      <div class="panel">${log.map(l => `<div class="item"><div class="tx"><b>${esc(NAMES[l.action] || l.action)}${l.target ? ' · ' + esc(l.target) : ''}</b><small>${esc(det(l))}${det(l) ? ' · ' : ''}${F.when(l.at)} door ${esc(l.admin || 'onbekend')}</small></div></div>`).join('') || '<div class="empty">Nog niets gebeurd.</div>'}</div>`;
+  },
   dashboard(el, users){
     const act = users.filter(u => u.sub?.status === 'active'), tri = users.filter(u => u.sub?.status === 'trial');
     const mrr = act.reduce((s, u) => s + (u.sub.plan === 'year' ? u.sub.price / 12 : u.sub.price), 0);
@@ -176,6 +201,6 @@ if(!IBS.demo){
   $('#aDemo').hidden = true; $('#aDemo').previousElementSibling.hidden = true;
   const f = $('#aLogin'); f.email.value = ''; f.password.value = ''; f.querySelector('.note').textContent = 'Log in met je IBStv-account. Alleen accounts met de rol beheerder komen erin.';
   document.querySelectorAll('#adm .note').forEach(n => { if(/Voorbeeld/.test(n.textContent)) n.hidden = true; });
-  if(IBS.user()) IBS.adminCheck().then(gate); else gate();
+  if(IBS.user()) IBS.adminCheck().then(ok => ok ? gate() : IBS.adminNextStep(true).then(r => { gate(); if(r.step !== 'none') step(r); }).catch(() => gate())); else gate();
 } else gate();
 }

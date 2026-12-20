@@ -51,11 +51,26 @@ tbody tr:hover{background:rgba(255,255,255,.04)}
     <p>Alleen voor beheerders van IBStv.</p>
     <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="username" value="beheer@ibstv.nl"></label>
     <label class="field"><span>Wachtwoord</span><input type="password" name="password" autocomplete="current-password" value="beheer123"></label>
+    <div class="cap" data-captcha></div>
     <button class="btn wide" type="submit">Inloggen</button>
     <div class="err" role="alert"></div>
     <div class="or">voorbeeld</div>
     <button class="btn ghost wide" type="button" id="aDemo">Bekijk als beheerder</button>
     <p class="note" style="margin:16px 0 0">Voorbeeld: de gegevens zijn al ingevuld (beheer@ibstv.nl / beheer123). Straks log je in met een account dat de rol beheerder heeft.</p>
+  </form>
+  <form class="box" id="aMfa" hidden>
+    <h1>Tweede stap</h1>
+    <div data-m="enroll" hidden>
+      <p>Beheer is extra beveiligd. Scan deze QR-code met een app voor inlogcodes, zoals Google Authenticator, Microsoft Authenticator of 1Password.</p>
+      <div class="qr"><img alt="QR-code voor je app met inlogcodes" id="mfaQr"></div>
+      <p class="note" style="margin:0 0 16px">Lukt scannen niet? Vul deze sleutel in de app in: <b id="mfaSecret" style="word-break:break-all"></b></p>
+    </div>
+    <p data-m="verify" hidden>Vul de code van 6 cijfers in uit je app voor inlogcodes.</p>
+    <label class="field"><span>Code uit de app</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <button class="btn wide" type="submit">Bevestigen</button>
+    <div class="err" role="alert"></div>
+    <div class="or">of</div>
+    <button class="btn ghost wide" type="button" id="mfaBack">Terug naar inloggen</button>
   </form>
 </main>
 
@@ -66,6 +81,7 @@ tbody tr:hover{background:rgba(255,255,255,.04)}
       <a href="#klanten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg>Klanten</a>
       <a href="#betalingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Betalingen</a>
       <a href="#instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Instellingen</a>
+      <a href="#logboek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg>Logboek</a>
     </nav>
     <p class="note" style="margin-top:20px">Voorbeeldgegevens: klanten met een geel label zijn verzonnen. Accounts die je zelf op de site maakt, staan er ook tussen.</p>
   </aside>

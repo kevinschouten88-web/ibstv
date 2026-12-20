@@ -136,6 +136,10 @@ footer p{max-width:44em;margin:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:-4px 0 16px;font-size:15px}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:18px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.cap{display:flex;justify-content:center;margin:0 0 14px}
+.cap:empty{display:none}
+.qr{display:flex;justify-content:center;margin:0 0 16px}
+.qr img{width:200px;height:200px;border-radius:16px;background:#fff;padding:10px}
 .codebox{font:700 26px/1.25 var(--display);letter-spacing:.06em;text-align:center;padding:18px;border-radius:16px;background:rgba(255,255,255,.06);border:1.5px dashed rgba(255,255,255,.26);margin:0 0 14px}
 .err{color:#FF9AA8;font-size:15px;min-height:1.4em;margin:8px 0 0}
 .ok{color:var(--mint)}

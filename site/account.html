@@ -21,6 +21,7 @@
     <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
     <label class="field"><span>Wachtwoord</span><input type="password" name="password" autocomplete="current-password" required></label>
     <div class="row"><span></span><a class="link" href="#vergeten">Wachtwoord vergeten?</a></div>
+    <div class="cap" data-captcha></div>
     <button class="btn wide" type="submit">Inloggen</button>
     <div class="err" role="alert"></div>
     <div class="or">nog geen account</div>
@@ -33,9 +34,10 @@
     <h1>Account maken</h1>
     <p>Probeer IBStv 7 dagen gratis. Je hebt nog geen betaalgegevens nodig.</p>
     <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
-    <label class="field"><span>Wachtwoord (minstens 8 tekens)</span><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
-    <label class="field"><span>Wachtwoord herhalen</span><input type="password" name="password2" autocomplete="new-password" minlength="8" required></label>
+    <label class="field"><span>Wachtwoord (minstens 10 tekens)</span><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="field"><span>Wachtwoord herhalen</span><input type="password" name="password2" autocomplete="new-password" minlength="10" required></label>
     <p class="note" style="margin:4px 0 18px">Met een account ga je akkoord met de <a class="link" href="voorwaarden.html">voorwaarden</a> en het <a class="link" href="privacy.html">privacybeleid</a>.</p>
+    <div class="cap" data-captcha></div>
     <button class="btn wide" type="submit">Account maken</button>
     <div class="err" role="alert"></div>
     <div class="or">al een account</div>
@@ -65,6 +67,7 @@
     <h1>Wachtwoord vergeten</h1>
     <p>Vul je e-mailadres in. Je krijgt een link om een nieuw wachtwoord te kiezen.</p>
     <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
+    <div class="cap" data-captcha></div>
     <button class="btn wide" type="submit">Stuur de link</button>
     <div class="err" role="alert"></div>
     <div class="or">weet je hem weer</div>
@@ -76,7 +79,7 @@
     <h1>Nieuw wachtwoord</h1>
     <p>Kies een nieuw wachtwoord. Met je herstelcode krijg je ook je afspeellijsten terug.</p>
     <label class="field"><span>E-mailadres</span><input type="email" name="email" autocomplete="email" required></label>
-    <label class="field"><span>Nieuw wachtwoord</span><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="field"><span>Nieuw wachtwoord</span><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
     <label class="field"><span>Herstelcode (mag leeg)</span><input name="recovery" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>
     <p class="note" style="margin:0 0 18px">Zonder herstelcode blijven je voortgang en favorieten bewaard. Je afspeellijsten voer je daarna opnieuw in.</p>
     <button class="btn wide" type="submit">Wachtwoord opslaan</button>

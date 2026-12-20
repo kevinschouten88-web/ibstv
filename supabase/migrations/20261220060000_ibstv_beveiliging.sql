@@ -1,0 +1,6 @@
+-- Beveiligingsronde 20 december 2026 (toegepast via de Supabase-koppeling):
+-- * is_admin() alleen met tweestaps-inloggen (aal2), admin_status()
+-- * admin_log (logboek, alleen lezen voor beheer) + logging in admin_action/admin_set_subscription/app_settings
+-- * limieten: tv-codes per IP (10 per 10 min), code opzoeken per klant (15 per 10 min)
+-- * groottegrenzen op versleutelde velden en maximaal aantal rijen per klant
+-- Zie de database voor de volledige definities.

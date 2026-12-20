@@ -16,9 +16,13 @@ window.IBS_CONFIG = (() => {
     pick = localStorage.getItem('ibs.backend');
   }catch(e){}
   const preview = /claude|localhost|127\.0\.0\.1/.test(location.hostname) || location.protocol === 'file:';
+  // Op de echte site: niet laten insluiten in een frame van een andere site (tegen nep-knoppen erover heen)
+  if(!preview){ try{ if(window.top !== window.self){ document.documentElement.style.display = 'none'; window.top.location = window.self.location.href; } }catch(e){ document.documentElement.style.display = 'none'; } }
   return {
     backend: pick || (preview ? 'demo' : 'supabase'),
     supabaseUrl: 'https://amhemszydmerwqspvomc.supabase.co',
-    supabaseKey: 'sb_publishable_xiUR9lO_BCkNhXfgpB-UEA_itlgxzbh'
+    supabaseKey: 'sb_publishable_xiUR9lO_BCkNhXfgpB-UEA_itlgxzbh',
+    // Cloudflare Turnstile ("ik ben geen robot"). Leeg = uit. De sitekey is openbaar; het geheim staat alleen in Supabase.
+    captchaSiteKey: ''
   };
 })();
