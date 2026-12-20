@@ -43,12 +43,15 @@ import java.util.Map;
  * knoppen van de afstandsbediening door.
  */
 public class MainActivity extends Activity {
-    static final String ORIGIN = "http://iptv.local/";
+    // https: dan mag de app versleuteling gebruiken (IBStv-account). Het oude http-adres dient alleen nog om
+    // eenmalig de opgeslagen gegevens (logins, voortgang, instellingen) mee te verhuizen.
+    static final String ORIGIN = "https://iptv.local/";
+    static final String OLD_ORIGIN = "http://iptv.local/";
     static final String PROXY_BASE = ORIGIN + "proxy?url=";
     private WebView web;
     private NativePlayer player;
     private boolean tv;
-    static final String VERSION = "1.4.8";
+    static final String VERSION = "1.5.0";
     private CastBridge cast;
     // Beeld in beeld: speelt er iets, en in welke verhouding?
     private volatile boolean playing;
@@ -101,7 +104,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 String url = req.getUrl().toString();
-                if (!url.startsWith(ORIGIN)) return null;   // zenderlogo's en posters gewoon laden
+                if (!url.startsWith(ORIGIN) && !url.startsWith(OLD_ORIGIN)) return null;   // zenderlogo's en posters gewoon laden
                 return handle(req);
             }
 
@@ -109,7 +112,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url == null) return true;
-                if (url.startsWith(ORIGIN)) return false;
+                if (url.startsWith(ORIGIN) || url.startsWith(OLD_ORIGIN)) return false;
                 // Links naar buiten (privacybeleid, supportpagina) in de browser openen
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
@@ -152,7 +155,9 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
         web.requestFocus(View.FOCUS_DOWN);
-        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN);
+        boolean moved = getSharedPreferences("ibs", MODE_PRIVATE).getBoolean("https", false);
+        if (!moved) web.loadUrl(OLD_ORIGIN + "__migrate");
+        else if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN);
     }
 
     private boolean isTv() {
@@ -169,8 +174,32 @@ public class MainActivity extends Activity {
                 : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
     }
 
-    /** Voor JavaScript als window.IBSApp (alleen nodig op een telefoon). */
+    // Eenmalig: alles uit de opslag van het oude http-adres meenemen naar het nieuwe https-adres
+    static final String MIGRATE = "<!doctype html><meta charset=utf-8><body style=\"background:#080b18\"><script>"
+            + "try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}IBSApp.stash(JSON.stringify(o));}"
+            + "catch(e){try{IBSApp.stash('{}')}catch(x){}}location.replace('" + "https://iptv.local/" + "');</script>";
+
+    /** Voor JavaScript als window.IBSApp. */
     public final class AppBridge {
+        @android.webkit.JavascriptInterface public void stash(String json) {
+            try {
+                java.io.FileOutputStream o = openFileOutput("migrate.json", MODE_PRIVATE);
+                o.write(json.getBytes("UTF-8")); o.close();
+            } catch (Exception ignored) {}
+            getSharedPreferences("ibs", MODE_PRIVATE).edit().putBoolean("https", true).apply();
+        }
+        @android.webkit.JavascriptInterface public String unstash() {
+            java.io.File f = new java.io.File(getFilesDir(), "migrate.json");
+            if (!f.exists()) return "";
+            try {
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close(); f.delete();
+                return bo.toString("UTF-8");
+            } catch (Exception e) { return ""; }
+        }
         @android.webkit.JavascriptInterface public void immersive(final boolean on) {
             if (tv) return;
             runOnUiThread(new Runnable() { public void run() {
@@ -258,6 +287,7 @@ public class MainActivity extends Activity {
             if ("/status".equals(path))
                 return text(200, "application/json", "{\"ffmpeg\":false,\"conversions\":0,\"max\":0}");
             if ("/convert".equals(path)) return text(501, "text/plain", "Omzetten is niet beschikbaar op tv");
+            if ("/__migrate".equals(path)) return text(200, "text/html", MIGRATE);
             return asset(path);
         } catch (Exception e) {
             return text(502, "text/plain", "IPTV-server niet bereikbaar: " + e.getMessage());

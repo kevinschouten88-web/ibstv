@@ -5,8 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IBStv</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230A1020%27/%3E%3Crect x=%2712%27 y=%2720%27 width=%2740%27 height=%2730%27 rx=%275%27 fill=%27none%27 stroke=%27%23F3B23F%27 stroke-width=%275%27/%3E%3Cpath d=%27M24 10l8 9 8-9%27 fill=%27none%27 stroke=%27%23F3B23F%27 stroke-width=%275%27 stroke-linecap=%27round%27/%3E%3Ccircle cx=%2746%27 cy=%2744%27 r=%275%27 fill=%27%23E5484D%27/%3E%3C/svg%3E">
+<script>
+// Android 1.5: de app verhuisde naar een https-adres. De oude opgeslagen gegevens één keer terugzetten.
+try{ if(window.IBSApp && IBSApp.unstash){ const s = IBSApp.unstash(); if(s){ const o = JSON.parse(s); for(const k in o) if(localStorage.getItem(k) === null) localStorage.setItem(k, o[k]); } } }catch(e){}
+</script>
 <script src="vendor/hls.min.js"></script>
 <script src="vendor/mpegts.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/ibs-account.js"></script>
 <style>
 @font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(fonts/figtree-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Figtree";font-weight:500;font-display:swap;src:url(fonts/figtree-latin-500-normal.woff2) format("woff2")}
@@ -940,6 +947,38 @@ body.tv .card,body.tv .tile,body.tv .row,body.tv .hpo .poster,body.tv .cat,body.
 /* Knoptips rechtsboven: in volledig scherm verdwijnen ze samen met de onderbalk */
 body.tv #hints{transition:opacity .6s ease}
 body.tv.full:not(.ui-awake) #hints{opacity:0}
+
+.lbox .or{display:flex;align-items:center;gap:12px;color:var(--mute,#9aa0b8);font-size:13px;margin:6px 0 2px}
+.lbox .or:before,.lbox .or:after{content:'';flex:1;height:1px;background:rgba(255,255,255,.14)}
+.lbox .linkrow{display:flex;justify-content:space-between;align-items:center;margin:-2px 0 4px;font-size:14px}
+.lbox .tlink{background:none;border:0;color:#B9C2FF;font:inherit;padding:6px 0;cursor:pointer}
+.lbox .quiet{display:block;margin:2px auto 0;background:none;border:0;color:rgba(255,255,255,.62);font:inherit;font-size:14px;padding:8px}
+.lbox .full{width:100%}
+.lbox .code{font-family:inherit;font-weight:700;font-size:26px;letter-spacing:.06em;text-align:center;padding:18px 10px;border-radius:16px;background:rgba(255,255,255,.08);border:1px dashed rgba(255,255,255,.28);margin:6px 0 10px;word-spacing:.1em}
+.lbox .row2{display:flex;gap:10px}.lbox .row2 .btn{flex:1}
+.lbox .check{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:12px 0 6px;line-height:1.35}
+.lbox .check i{flex:none;width:22px;height:22px;border-radius:7px;background:#fff;display:grid;place-items:center;color:#0A0D1A;font-style:normal;font-weight:800;font-size:14px}
+.lbox .note{font-size:13.5px;color:rgba(255,255,255,.62);line-height:1.45;margin:4px 0 0}
+.lbox .who{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;background:rgba(255,255,255,.07);margin:8px 0 12px}
+.lbox .who b{display:block}.lbox .who small{color:rgba(255,255,255,.62)}
+.lbox .who .tvic{width:44px;height:44px;border-radius:12px;background:rgba(120,140,255,.22);display:grid;place-items:center;font-size:22px}
+.tvq{display:grid;grid-template-columns:300px 1fr;gap:44px;align-items:center;max-width:900px!important;width:900px}
+.tvq .qr{background:#fff;border-radius:22px;padding:18px;width:300px;height:300px}
+.tvq ol{margin:10px 0 18px;padding-left:22px;line-height:1.8;font-size:19px}
+.tvq .pair{font-size:44px;font-weight:800;letter-spacing:.08em;margin:4px 0 6px}
+.tvq .sm{font-size:17px;color:rgba(255,255,255,.62)}
+.tvq .lbtns{display:flex;gap:12px}.tvq .lbtns .btn{flex:none;width:auto;min-width:0;padding:16px 28px;height:auto;font-size:18px}
+
+#acctBox .err{margin-top:10px}
+.tvq .qr svg{display:block}
+.tvq .big{font-size:19px;color:rgba(255,255,255,.72);margin:6px 0 14px;max-width:34ch}
+.tvq .lbtns{margin-top:18px}
+.lbox .bigicon{width:64px;height:64px;border-radius:18px;background:rgba(255,214,110,.16);display:grid;place-items:center;margin:0 0 6px;color:#FFD66E}
+.lbox .bigicon svg{width:32px;height:32px}
+.apill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(255,214,110,.14);color:#FFD66E;font-weight:600;font-size:14px;white-space:nowrap}
+.apill.ok{background:rgba(126,240,192,.14);color:#7EF0C0}.apill.bad{background:rgba(255,120,120,.14);color:#FF9C9C}
+.apill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+body.tv .tvq{width:min(980px,92vw)}
 </style>
 </head>
 <body>
@@ -953,6 +992,7 @@ try{ if(Object.keys(localStorage).some(k => /^iptv\.(p\d+\.)?acc$/.test(k))) doc
 </script>
 <div id="splash"><div class="mark"><i></i><span>IBS<em>tv</em></span></div><span class="spin"></span></div>
 <div id="login">
+  <div class="lbox hidden" id="acctBox"></div>
   <form class="lbox" id="loginForm" autocomplete="on">
     <div class="mark"><i></i><span>IBS<em>tv</em></span></div>
     <h1 id="lTitle">Welkom bij IBStv</h1>
@@ -1056,7 +1096,7 @@ const saveSet = () => gset('settings', SET);
 const EP = Object.assign({proxy: '/proxy', status: '/status', convert: '/convert', probe: '/probe'}, CFG.endpoints || {});
 const withQ = (base, q) => base + (base.includes('?') ? '&' : '?') + q;
 const absUrl = u => new URL(u, location.href).href;
-function store(k, v){ try{ localStorage.setItem(SP + k, JSON.stringify(v)); }catch(e){} }
+function store(k, v){ try{ localStorage.setItem(SP + k, JSON.stringify(v)); }catch(e){} if(window.ACC) ACC.changed(k); }
 function load(k, d){ try{ const v = localStorage.getItem(SP + k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P = u => CFG.direct ? u : withQ(EP.proxy, 'url=' + encodeURIComponent(u));   // Samsung-tv: rechtstreeks
@@ -1113,6 +1153,7 @@ async function login(server, user, pass){
   if(pl) Object.assign(pl, S.acc, nm ? {name: nm} : {});
   else PLS.push({id: ACTIVE, name: nm, ...S.acc});
   gset('playlists', PLS); gset('activePl', ACTIVE);
+  if(window.ACC && ACC.signedIn()) ACC.pushPlaylist(PLS.find(x => x.id === ACTIVE)).catch(() => {});
   const [cats, streams] = await Promise.all([api({action:'get_live_categories'}), api({action:'get_live_streams'})]);
   S.liveCats = Array.isArray(cats) ? cats : [];
   S.live = (Array.isArray(streams) ? streams : []).map(mapLive);
@@ -2051,8 +2092,9 @@ function liveGroupsList(mode){
   }).join('');
 }
 // Een account (afspeellijst) met alles wat erbij hoort van dit apparaat verwijderen
-function removePl(pl){
+function removePl(pl, cloud){
   if(!pl) return;
+  if(cloud && pl.cid && window.ACC && ACC.signedIn()) ACC.deleteCloud(pl.cid).catch(() => {});
   const pre = plPrefix(pl.id);
   Object.keys(localStorage).filter(k => pl.id === 'p1'
     ? k.startsWith(BASE) && !/^iptv\.p\d+\./.test(k.replace(BASE, 'iptv.')) && !['playlists', 'activePl', 'settings', 'addFrom'].includes(k.slice(BASE.length))
@@ -2077,7 +2119,8 @@ function renderSetPane(){
         grp('IPTV-accounts op dit apparaat', PLS.map(pl => row(esc(plName(pl)), esc(pl.user + ' · ' + pl.server.replace(/^https?:\/\//, '')),
           pl.id === ACTIVE ? '<span class="act">In gebruik</span>' : `<button class="btn small" data-pl-use="${pl.id}">Wisselen</button>`, 'plrow')).join('')) +
         '<div class="acts"><button class="btn" id="plAdd">Account toevoegen</button><button class="btn danger" id="logout">Uitloggen</button></div>' +
-        `<div class="setgroup subcard"><div class="mark"><i></i><span>IBS<em>tv</em></span></div><div><b>Abonnement op IBStv</b><p>Een account voor IBStv, met proefperiode en abonnement voor al je apparaten, komt in een volgende versie. Tot die tijd werkt alles gewoon zonder account.</p></div></div>`;
+        '';
+      if(window.ACC && ACC.available) h = h.replace('</div>', '</div>' + ACC.settingsHtml());
       break;
     case 'playlists':
       h = head('Afspeellijsten', 'Gebruik meerdere IPTV-abonnementen naast elkaar') +
@@ -2196,26 +2239,27 @@ function bindSetPane(){
     saveSet(); renderSetPane();
   }));
   const on = (id, fn) => { const el = L.querySelector('#' + id); if(el) el.addEventListener('click', fn); };
+  if(window.ACC) ACC.bindSettings(L);
   // Afspeellijsten
   L.querySelectorAll('[data-pl-use]').forEach(b => b.addEventListener('click', () => { stopVideo(); gset('activePl', b.dataset.plUse); location.reload(); }));
   L.querySelectorAll('[data-pl-del]').forEach(b => b.addEventListener('click', () => {
     const pl = PLS.find(x => x.id === b.dataset.plDel);
-    dialog(`<h3>Afspeellijst verwijderen?</h3><p>${esc(plName(pl))} en de favorieten en voortgang ervan worden van deze computer verwijderd. Je IPTV-abonnement zelf blijft bestaan.</p>
+    dialog(`<h3>Afspeellijst verwijderen?</h3><p>${esc(plName(pl))} en de favorieten en voortgang ervan worden van deze computer verwijderd${pl.cid && window.ACC && ACC.signedIn() ? ', en ook uit je IBStv-account' : ''}. Je IPTV-abonnement zelf blijft bestaan.</p>
       <div class="row2"><button class="btn ghost" data-x>Annuleren</button><button class="btn danger" data-ok>Verwijderen</button></div>`, (B, close) => {
       B.querySelector('[data-x]').onclick = close;
       B.querySelector('[data-ok]').onclick = () => {
-        removePl(pl);
+        removePl(pl, true);
         close(); renderSetPane(); settingsView();
       };
     });
   }));
   on('logout', () => {
     const pl = PLS.find(x => x.id === ACTIVE), rest = PLS.filter(x => x.id !== ACTIVE);
-    dialog(`<h3>Uitloggen?</h3><p>Je login bij ${esc(plName(pl))} en de favorieten en voortgang van dit account worden van dit apparaat verwijderd.${rest.length ? ` Daarna ga je verder met ${esc(plName(rest[0]))}.` : ''} Je IPTV-abonnement zelf blijft bestaan.</p>
+    dialog(`<h3>Uitloggen?</h3><p>Je login bij ${esc(plName(pl))} en de favorieten en voortgang van dit account worden van dit apparaat verwijderd${pl && pl.cid && window.ACC && ACC.signedIn() ? ', en ook uit je IBStv-account' : ''}.${rest.length ? ` Daarna ga je verder met ${esc(plName(rest[0]))}.` : ''} Je IPTV-abonnement zelf blijft bestaan.</p>
       <div class="row2"><button class="btn ghost" data-x>Annuleren</button><button class="btn danger" data-ok>Uitloggen</button></div>`, (B, close) => {
       B.querySelector('[data-x]').onclick = close;
       B.querySelector('[data-ok]').onclick = () => {
-        stopVideo(); removePl(pl);
+        stopVideo(); removePl(pl, true);
         gset('activePl', rest.length ? rest[0].id : 'p1'); gset('addFrom', null);
         location.reload();
       };
@@ -3732,7 +3776,7 @@ function tvCandidates(scope){
 }
 function itemEl(i){ return $('#list').querySelector(`[data-i="${i}"]`); }
 function tvDefault(scope){
-  if(scope.id === 'login') return $('#lServer').value ? $('#lBtn') : $('#lServer');
+  if(scope.id === 'login'){ const ab = $('#acctBox'); if(!ab.classList.contains('hidden')) return ab.querySelector('[data-first]') || ab.querySelector('button, input'); return $('#lServer').value ? $('#lBtn') : $('#lServer'); }
   if(scope.id === 'resumeBox') return scope.querySelector('[data-r="resume"]');
   if(scope.id === 'tracks') return scope.querySelector('.topt.on') || scope.querySelector('button');
   if(scope.classList.contains('gpanel')) return scope.querySelector('.gi.on') || scope.querySelector('.gi');
@@ -4040,12 +4084,15 @@ function renderVodOsd(throttle){
 
 /* ---------- Boot ---------- */
 (async () => {
-  const acc = load('acc', null);
+  const plA = PLS.find(x => x.id === ACTIVE);
+  // Een afspeellijst uit het IBStv-account heeft nog geen eigen login op dit apparaat: die uit de lijst gebruiken
+  const acc = load('acc', null) || (plA && plA.server ? {server: plA.server, user: plA.user, pass: plA.pass} : null);
   const showLogin = msg => {
     document.documentElement.classList.remove('boot');
     if(acc){ $('#lServer').value = acc.server; $('#lUser').value = acc.user; $('#lPass').value = acc.pass; }
     if(msg) $('#lErr').textContent = msg;
   };
+  if(window.ACC && !(await ACC.boot().catch(() => true))) return;
   if(!acc || gget('addFrom', null)){ showLogin(); return; }
   document.documentElement.classList.add('boot');
   // Eerst wat op het apparaat bewaard is: dan staat Home er meteen. Daarna op de achtergrond verversen.
