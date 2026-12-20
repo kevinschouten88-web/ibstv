@@ -1,0 +1,2 @@
+-- Beheer zet het abonnement van een klant handmatig (zie database: functie admin_set_subscription)
+-- Toegepast via de Supabase-koppeling op 20 december 2026.

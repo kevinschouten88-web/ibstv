@@ -122,6 +122,15 @@ function klant(el, u){
     </div>
     <div class="grid2">
       <div class="panel"><h2>Abonnement</h2><p>${esc(info)}</p>
+        <form class="subf" id="subf">
+          <label class="field"><span>Status</span><select name="status">
+            ${[['trial', 'Proefperiode'], ['active', 'Actief'], ['canceled', 'Opgezegd'], ['expired', 'Verlopen']].map(([v, l]) => `<option value="${v}"${(s.status || 'expired') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="field"><span>Abonnement</span><select name="plan">
+            <option value="month"${s.plan !== 'year' ? ' selected' : ''}>Per maand</option><option value="year"${s.plan === 'year' ? ' selected' : ''}>Per jaar</option></select></label>
+          <label class="field"><span data-l="until">Loopt tot</span><input type="date" name="until"></label>
+          <div class="row2"><button class="btn sm" type="submit">Abonnement opslaan</button><small data-l="hint"></small></div>
+          <div class="err" role="alert" style="grid-column:1/-1"></div>
+        </form>
         ${(u.invoices || []).slice(0, 6).map((i, k) => `<div class="item"><div class="tx"><b>${esc(i.nr)} · ${F.euro(i.amount)}</b><small>${F.date(i.date)}${i.refunded ? ' · terugbetaald' : ''}</small></div>${k === 0 && !i.refunded ? '<button class="btn ghost sm" type="button" data-a="refund">Terugbetalen</button>' : ''}</div>`).join('') || '<div class="empty">Nog geen facturen.</div>'}</div>
       <div class="panel"><h2>Apparaten</h2><p>${(u.devices || []).length} apparaten</p>
         ${(u.devices || []).map(d => `<div class="item"><div class="tx"><b>${esc(d.name)}</b><small>Laatst gebruikt ${F.when(d.seen)}</small></div></div>`).join('') || '<div class="empty">Geen apparaten.</div>'}
@@ -131,6 +140,28 @@ function klant(el, u){
   const labels = {trial7: ['Proefperiode verlengen?', '7 dagen extra gratis.', 'Verlengen'], month: ['Een maand gratis geven?', 'De volgende betaling of het einde van de proefperiode schuift 30 dagen op.', 'Geven'],
     cancel: ['Abonnement opzeggen?', 'De klant kan kijken tot het einde van de betaalde periode.', 'Opzeggen'], block: [u.blocked ? 'Account deblokkeren?' : 'Account blokkeren?', u.blocked ? 'De klant kan weer inloggen.' : 'De klant kan niet meer inloggen op de site en in de apps.', u.blocked ? 'Deblokkeren' : 'Blokkeren'],
     refund: ['Laatste factuur terugbetalen?', 'Straks gaat de terugbetaling via Stripe of Mollie.', 'Terugbetalen'], delete: ['Account definitief verwijderen?', 'Account, voortgang, favorieten en afspeellijsten worden gewist. Dit kan niet ongedaan worden.', 'Verwijderen']};
+  // Abonnement handmatig zetten: status, maand of jaar, en tot wanneer
+  const sf = el.querySelector('#subf'), iso = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const cur = s.status === 'trial' || s.status === 'expired' ? s.until : s.renews;
+  let touched = false;
+  const sync = () => {
+    const st = sf.status.value, pl = sf.plan.value;
+    sf.plan.closest('.field').hidden = !(st === 'active' || st === 'canceled');
+    sf.until.closest('.field').hidden = st === 'expired';
+    sf.querySelector('[data-l=until]').textContent = st === 'trial' ? 'Proefperiode tot' : st === 'canceled' ? 'Kan kijken tot' : 'Volgende betaling op';
+    if(!touched){
+      const keep = st === s.status && (st !== 'active' && st !== 'canceled' || pl === s.plan) && cur > Date.now();
+      sf.until.value = iso(keep ? cur : Date.now() + (st === 'trial' ? 7 : pl === 'year' ? 365 : 30) * DAY);
+    }
+    sf.querySelector('[data-l=hint]').textContent = st === 'active' ? `Prijs: ${pl === 'year' ? 'jaarprijs' : 'maandprijs'} uit Instellingen. Er wordt niets afgeschreven: dit zet je zelf.` : st === 'expired' ? 'De klant kan niet meer kijken tot er een abonnement is.' : st === 'canceled' ? 'De klant kijkt tot de datum en wordt daarna niet verlengd.' : 'Gratis kijken tot de datum.';
+  };
+  sf.until.oninput = () => { touched = true; };
+  sf.status.onchange = sf.plan.onchange = sync; sync();
+  sf.onsubmit = async e => {
+    e.preventDefault(); const err = sf.querySelector('.err'), b = sf.querySelector('[type=submit]'); err.textContent = ''; b.disabled = true;
+    try{ await IBS.adminSetSub(u.id, {status: sf.status.value, plan: sf.plan.value, until: sf.until.value}); toast('Abonnement opgeslagen.'); route(); }
+    catch(x){ err.textContent = x.message; b.disabled = false; }
+  };
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     if(a === 'reset'){ if(IBS.demo){ toast(`Voorbeeld: straks krijgt ${u.email} een mail om een nieuw wachtwoord te kiezen.`); return; }

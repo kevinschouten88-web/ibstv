@@ -258,6 +258,9 @@ const API = {
     if(act === 'block'){ const p = chk(await sb.from('profiles').select('blocked').eq('id', id).single()); act = p.blocked ? 'unblock' : 'block'; }
     chk(await sb.rpc('admin_action', {p_user: id, p_action: act}));
   },
+  async adminSetSub(id, {status, plan, until}){
+    chk(await sb.rpc('admin_set_subscription', {p_user: id, p_status: status, p_plan: plan || null, p_until: until ? new Date(until + 'T23:59:00').toISOString() : null}));
+  },
   async adminResetMail(email){ chk(await sb.auth.resetPasswordForEmail(email, {redirectTo: base() + 'account.html'})); },
   async adminSettings(){
     const s = chk(await sb.from('app_settings').select('*').eq('id', 1).single());

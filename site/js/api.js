@@ -270,6 +270,16 @@ const API = {
     else if(act === 'delete'){ delete d.users[id]; if(me() === id) setMe(null); }
     save(d);
   },
+  async adminSetSub(id, {status, plan, until}){
+    const d = db(), u = d.users[id]; if(!u) fail('Klant niet gevonden.');
+    const s = d.settings || {month: 4.99, year: 49.99}, t = until ? +new Date(until + 'T23:59:00') : 0;
+    if(['trial', 'active', 'canceled'].includes(status) && !t) fail('Kies een datum.');
+    if(status === 'trial') u.sub = {status, plan: null, until: t};
+    else if(status === 'expired') u.sub = {status, plan: null, until: Math.min(u.sub?.until || Date.now(), Date.now())};
+    else { if(!['month', 'year'].includes(plan)) fail('Kies per maand of per jaar.');
+      u.sub = {status, plan, since: u.sub?.since || Date.now(), renews: t, price: plan === 'year' ? s.year : s.month}; }
+    save(d);
+  },
   adminSettings(){ const d = db(); return d.settings || {month: 4.99, year: 49.99, trial: 7}; },
   async saveAdminSettings(v){ const d = db(); d.settings = {month: +v.month, year: +v.year, trial: Math.round(+v.trial)}; if(!(d.settings.month > 0 && d.settings.year > 0 && d.settings.trial >= 0)) fail('Vul geldige bedragen en dagen in.'); save(d); },
 
