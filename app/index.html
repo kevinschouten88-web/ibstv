@@ -598,9 +598,9 @@ body.phone .row.ep p{font-size:12.5px;-webkit-line-clamp:2}
 body.phone .row.ep .dur{grid-column:2;padding:0;font-size:12px;margin-top:-6px}
 
 /* Tabbalk onderin, altijd zichtbaar */
-body.phone #rail{left:calc(12px + var(--sal));right:calc(12px + var(--sar));bottom:calc(var(--sab) + 8px);transform:none;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:6px;border-radius:26px;opacity:1;visibility:visible}
-body.phone #rail [data-view="fav"],body.phone #rail [data-view="settings"],body.phone #rail .sep{display:none}
-body.phone #rail button{width:auto;padding:8px 0 6px;font-size:10.5px;gap:4px;border-radius:20px}
+body.phone #rail{left:calc(12px + var(--sal));right:calc(12px + var(--sar));bottom:calc(var(--sab) + 8px);transform:none;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:6px;border-radius:26px;opacity:1;visibility:visible}
+body.phone #rail [data-view="search"],body.phone #rail [data-view="settings"],body.phone #rail .sep{display:none}
+body.phone #rail button{width:auto;padding:8px 0 6px;font-size:10px;gap:4px;border-radius:20px;white-space:nowrap}
 body.phone #rail button svg{width:22px;height:22px}
 body.phone #rail button:hover{background:none;color:var(--muted)}
 body.phone #rail button.on{color:#fff;background:rgba(255,255,255,.14)}
@@ -688,7 +688,6 @@ body.phone img{-webkit-touch-callout:none}
 /* ================= Home (telefoon) ================= */
 #rail [data-view="home"]{display:none}
 body.phone #rail [data-view="home"]{display:flex}
-body.phone #rail [data-view="continue"]{display:none}
 body.v-home #top,body.v-home #catbar{display:none}
 body.v-home #bottom{margin-top:0}
 #list.home{display:block;padding-bottom:24px}
@@ -979,6 +978,24 @@ body.tv.full:not(.ui-awake) #hints{opacity:0}
 .apill.ok{background:rgba(126,240,192,.14);color:#7EF0C0}.apill.bad{background:rgba(255,120,120,.14);color:#FF9C9C}
 .apill i{width:8px;height:8px;border-radius:50%;background:currentColor}
 body.tv .tvq{width:min(980px,92vw)}
+
+/* Bewaren: ster op posters, knop op de seriepagina */
+.cstar{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(10,12,30,.62);color:#fff;z-index:3;border:0;padding:0;cursor:pointer}
+.cstar svg{width:18px;height:18px}.cstar.on{color:#FFD66E}
+body:not(.tv) .card .favdot{display:none}
+body:not(.phone) .cstar{opacity:0;transition:opacity .15s}
+body:not(.phone) .card:hover .cstar,body:not(.phone) .hpo:hover .cstar,body:not(.phone) .cstar.on{opacity:1}
+.ephead .savebtn{margin-left:auto;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:600 14px var(--font);cursor:pointer}
+.ephead .savebtn svg{width:18px;height:18px}
+.ephead .savebtn.on{background:rgba(255,214,110,.16);border-color:rgba(255,214,110,.4);color:#FFD66E}
+/* Alle afspeellijsten samen: label van de lijst */
+.pltag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;line-height:1.5;padding:1px 8px;border-radius:999px;background:rgba(124,140,255,.18);color:#C3CAFF;white-space:nowrap;vertical-align:middle;margin-right:6px}
+.pltag i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.pltag.c2{background:rgba(255,170,110,.18);color:#FFCFA6}.pltag.c3{background:rgba(110,230,190,.16);color:#A9F2D6}.pltag.c0{background:rgba(255,130,190,.16);color:#FFB8DA}
+.pltag.ov{position:absolute;left:8px;top:8px;margin:0;z-index:3;background:rgba(20,22,48,.82)}
+.pltag.ov.c2{background:rgba(60,34,18,.85)}.pltag.ov.c3{background:rgba(14,48,38,.85)}.pltag.ov.c0{background:rgba(56,18,40,.85)}
+body.tv .pltag{font-size:12px}
+.sr .lb .pltag{width:fit-content;align-self:flex-start;display:inline-flex}
 </style>
 </head>
 <body>
@@ -1023,7 +1040,7 @@ try{ if(Object.keys(localStorage).some(k => /^iptv\.(p\d+\.)?acc$/.test(k))) doc
     <div id="stillBox" class="hidden" role="alertdialog" aria-label="Kijk je nog?"></div>
   </div>
   <div id="shade"></div>
-  <div id="topline"><div class="mark"><i></i><span>IBS<em>tv</em></span></div><span id="clock" class="t"></span><div id="phBtns"><button data-view="fav" aria-label="Favorieten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button><button data-view="settings" aria-label="Instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
+  <div id="topline"><div class="mark"><i></i><span>IBS<em>tv</em></span></div><span id="clock" class="t"></span><div id="phBtns"><button data-view="search" aria-label="Zoeken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><button data-view="settings" aria-label="Instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
   <main>
     <section id="top"><div id="info"></div></section>
     <section id="bottom">
@@ -1066,6 +1083,7 @@ if(PHONE) document.body.classList.add('phone');
   if(m[1] === 'l'){ r.setProperty('--sal', '47px'); r.setProperty('--sar', '47px'); r.setProperty('--sab', '21px'); }
   else { r.setProperty('--sat', '47px'); r.setProperty('--sab', '34px'); } } }
 const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>';
+const STARF = STAR.replace('fill="none"', 'fill="currentColor"');
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
 
 const CFG = window.IPTV || {};
@@ -1087,7 +1105,38 @@ if(!Array.isArray(PLS)){
 }
 let ACTIVE = gget('activePl', PLS[0]?.id || 'p1');
 const plPrefix = id => id === 'p1' ? BASE : BASE + id + '.';
-const SP = plPrefix(ACTIVE);
+// Alle afspeellijsten samen: zenders, films en series van alle lijsten in één overzicht.
+// Elke lijst krijgt een eigen nummerreeks (lijst p2 begint bij 100.000.000), zodat nummers van verschillende providers niet botsen.
+const PLE = PLS.filter(x => x && x.server && !x.off);
+const MERGE = PLE.length >= 2 && gget('together', true) !== false && !gget('addFrom', null);
+const OFS = 1e8;
+const plNum = id => Math.max(1, parseInt(String(id).slice(1), 10) || 1);
+const tagId = (pl, id) => MERGE ? (plNum(pl) - 1) * OFS + Number(id) : id;
+const plOfId = id => MERGE ? 'p' + (Math.floor(Number(id) / OFS) + 1) : ACTIVE;
+const rawId = id => MERGE ? Number(id) % OFS : id;
+const accOfId = id => { if(!MERGE) return S.acc; const pl = PLS.find(x => x.id === plOfId(id)); return pl ? {server: pl.server, user: pl.user, pass: pl.pass} : S.acc; };
+window.IBSMERGE = {on: MERGE, tag: tagId, pl: plOfId, raw: rawId, pls: () => MERGE ? PLE.map(x => x.id) : [ACTIVE]};
+const SP = MERGE ? BASE + 'all.' : plPrefix(ACTIVE);
+// Eerste keer samen: favorieten, Verder kijken en bekeken-vinkjes van de losse lijsten meenemen
+if(MERGE && !localStorage.getItem(SP + 'imported')){
+  try{
+    const fav = {live: [], movie: [], series: []}, res = {}, wat = {};
+    const tagKey = (pl, k) => { const i = k.indexOf(':'); return k.slice(0, i) + ':' + tagId(pl, k.slice(i + 1)); };
+    for(const pl of PLE){
+      const pre = plPrefix(pl.id), rd = k => { try{ return JSON.parse(localStorage.getItem(pre + k)); }catch(e){ return null; } };
+      const f = rd('fav') || {};
+      for(const t of ['live', 'movie', 'series']) for(const x of (f[t] || [])) fav[t].push({...x, id: tagId(pl.id, x.id), pl: pl.id});
+      for(const [k, v] of Object.entries(rd('resume') || {})){
+        const it = Object.assign({}, v.item || {}); if(it.id != null) it.id = tagId(pl.id, it.id);
+        if(it.seriesId != null) it.seriesId = tagId(pl.id, it.seriesId); it.pl = pl.id;
+        res[tagKey(pl.id, k)] = {...v, item: it};
+      }
+      for(const [k, v] of Object.entries(rd('watched') || {})) wat[tagKey(pl.id, k)] = v;
+    }
+    localStorage.setItem(SP + 'fav', JSON.stringify(fav)); localStorage.setItem(SP + 'resume', JSON.stringify(res));
+    localStorage.setItem(SP + 'watched', JSON.stringify(wat)); localStorage.setItem(SP + 'imported', '1');
+  }catch(e){}
+}
 const plName = pl => pl?.name || (pl?.server ? pl.server.replace(/^https?:\/\//, '').replace(/[:/].*$/, '') : 'Afspeellijst');
 const SET_DEF = {autoLast: true, invertZap: false, buffer: 'normal', convert: true, autoNext: true, seek: 10, resume: true,
   autohide: true, clock: true, ambient: true, accent: 'iris', showNum: true, hidden: [], locked: [], pin: null, epgShift: 0};
@@ -1115,8 +1164,8 @@ const S = {
 };
 
 /* ---------- API ---------- */
-async function api(params){
-  const a = S.acc;
+async function api(params, acc){
+  const a = acc || S.acc;
   const q = new URLSearchParams({username: a.user, password: a.pass, ...params});
   let r;
   try{ r = await fetch(P(`${a.server}/player_api.php?${q}`)); }
@@ -1160,12 +1209,55 @@ async function login(server, user, pass){
   IDB.set(SP + 'cache.live', {info: d, cats: S.liveCats, live: S.live, at: Date.now()});
 }
 
+// Alle lijsten tegelijk laden en samenvoegen. Groepen met dezelfde naam worden één groep.
+function mergeLists(parts){
+  const cats = [], byName = new Map(), items = [];
+  for(const {pl, cats: cs, items: its} of parts){
+    const map = {};
+    for(const c of cs){
+      const nm = String(c.category_name || '').trim(), k = nm.toLowerCase();
+      if(!byName.has(k)){ const id = 'g' + byName.size; byName.set(k, id); cats.push({...c, category_id: id, category_name: nm}); }
+      map[String(c.category_id)] = byName.get(k);
+    }
+    for(const it of its){ it.id = tagId(pl.id, it.id); it.pl = pl.id; it.cat = map[it.cat] || (pl.id + ':' + it.cat); items.push(it); }
+  }
+  return {cats, items};
+}
+const plAcc = pl => ({server: pl.server, user: pl.user, pass: pl.pass});
+async function eachList(fn){
+  const res = await Promise.allSettled(PLE.map(async pl => ({pl, ...(await fn(pl, plAcc(pl)))})));
+  const good = res.filter(r => r.status === 'fulfilled').map(r => r.value);
+  if(!good.length) throw res[0].reason || new Error('Geen van je afspeellijsten werkt nu.');
+  const bad = res.map((r, i) => r.status === 'rejected' ? plName(PLE[i]) : null).filter(Boolean);
+  return {good, bad};
+}
+async function loginAll(){
+  const {good, bad} = await eachList(async (pl, acc) => {
+    const d = await api({}, acc);
+    if(!d || !d.user_info || Number(d.user_info.auth) !== 1) throw new Error('Inloggen mislukt bij ' + plName(pl) + '.');
+    const [cats, streams] = await Promise.all([api({action:'get_live_categories'}, acc), api({action:'get_live_streams'}, acc)]);
+    return {acc, d, cats: Array.isArray(cats) ? cats : [], items: (Array.isArray(streams) ? streams : []).map(mapLive)};
+  });
+  if(bad.length) setTimeout(() => showMsg('Niet geladen: ' + bad.join(', ') + '. De andere afspeellijsten werken gewoon.', 6000), 1500);
+  S.acc = good[0].acc; S.info = good[0].d;
+  const m = mergeLists(good);
+  S.liveCats = m.cats; S.live = m.items;
+  IDB.set(SP + 'cache.live', {info: S.info, cats: S.liveCats, live: S.live, at: Date.now()});
+}
+const plTag = (it, ov) => {
+  if(!MERGE || !it || !it.pl) return '';
+  const pl = PLS.find(x => x.id === it.pl);
+  return pl ? `<span class="pltag c${plNum(pl.id) % 4}${ov ? ' ov' : ''}"><i></i>${esc(plName(pl))}</span>` : '';
+};
+
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('#lBtn'); btn.disabled = true; btn.textContent = 'Verbinden…'; $('#lErr').textContent = '';
   try{
     await login($('#lServer').value, $('#lUser').value, $('#lPass').value);
+    const added = gget('addFrom', null);
     gset('addFrom', null);
+    if(added && gget('together', true) !== false && PLS.filter(x => x.server && !x.off).length >= 2){ location.reload(); return; }
     startApp();
   }catch(err){ $('#lErr').textContent = err.message; }
   btn.disabled = false; btn.textContent = 'Inloggen';
@@ -1217,14 +1309,14 @@ const recentLive = () => load('recentLive', []).map(id => S.live.find(x => x.id 
 function hChannel(c, i){
   needEpg(c.id);
   const {now} = cur(c.id);
-  return `<div class="hch${isPlaying(c) ? ' playing' : ''}" data-h="${i}" data-id="${c.id}"><div class="hl">${c.icon ? `<img loading="lazy" src="${esc(c.icon)}" alt="">` : ''}<b>${esc(c.name)}</b></div>
+  return `<div class="hch${isPlaying(c) ? ' playing' : ''}" data-h="${i}" data-id="${c.id}"><div class="hl">${c.icon ? `<img loading="lazy" src="${esc(c.icon)}" alt="">` : ''}<b>${esc(c.name)}</b>${plTag(c)}</div>
     <div class="hn">${esc(now ? now.t : '')}</div><span class="pbar"${now ? '' : ' style="visibility:hidden"'}><i style="width:${now ? pct(now) : 0}%"></i></span></div>`;
 }
 function hPoster(it, i, resume){
   const ep = it.type === 'episode', title = ep ? (it.series || it.name) : it.name, icon = ep ? (it.seriesIcon || it.icon) : it.icon;
   const r = isVod(it) ? RES[rkey(it)] : null;
   const ph = esc((title.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
-  return `<div class="hpo" data-h="${i}"><div class="poster"><span class="ph">${ph}</span>${icon ? `<img loading="lazy" src="${esc(icon)}" alt="">` : ''}${r ? `<div class="cprog"><i style="width:${Math.min(100, r.t / r.d * 100)}%"></i></div>` : ''}</div>
+  return `<div class="hpo" data-h="${i}"><div class="poster"><span class="ph">${ph}</span>${icon ? `<img loading="lazy" src="${esc(icon)}" alt="">` : ''}${plTag(it, true)}${!resume ? starBtn(it) : ''}${r ? `<div class="cprog"><i style="width:${Math.min(100, r.t / r.d * 100)}%"></i></div>` : ''}</div>
     <div class="ht2">${esc(title)}${ep ? `<small>S${esc(it.season)} · A${esc(it.ep)}</small>` : ''}${resume && r ? `<em>${fmtLeft(r.d - r.t)}</em>` : ''}</div></div>`;
 }
 function homeView(){
@@ -1306,6 +1398,7 @@ $('#list').addEventListener('click', e => {
   if(go){ setView(go.dataset.go); return; }
   const el = e.target.closest('[data-h]'); if(!el) return;
   const it = S.home[Number(el.dataset.h)]; if(!it) return;
+  const cs = e.target.closest('.cstar'); if(cs){ starToggle(cs, it); return; }
   if(it.type === 'live'){   // naar Live tv, de zender speelt in het venster bovenin
     S.cat.live = it.cat; setView('live');
     const i = S.items.findIndex(x => x.id === it.id);
@@ -1431,6 +1524,7 @@ $('#list').addEventListener('click', e => {
   if(m){ const G = S.grp; G.active = m.dataset.pick; groupBar(G.kind, G.entries, G.active, G.onPick); G.onPick(m.dataset.pick); return; }
   const el = e.target.closest('[data-h]'); if(!el) return;
   const it = S.home[Number(el.dataset.h)]; if(!it) return;
+  const cs = e.target.closest('.cstar'); if(cs){ starToggle(cs, it); return; }
   if(it.type === 'episode' || RES[rkey(it)]){ playItem(it); return; }
   if(it.type === 'series'){ openSeries(it); return; }
   openMovie(it);
@@ -1463,7 +1557,7 @@ async function openMovie(it){
   paint();
   if(!S.vodInfo.get(it.id)?.full){
     try{
-      const d = await api({action:'get_vod_info', vod_id: it.id}); const inf = d?.info || {};
+      const d = await api({action:'get_vod_info', vod_id: rawId(it.id)}, accOfId(it.id)); const inf = d?.info || {};
       S.vodInfo.set(it.id, {full: true, plot: inf.plot || inf.description || '', genre: inf.genre, duration: inf.duration,
         year: (inf.releasedate || inf.release_date || '').slice(0, 4), director: inf.director, cast: inf.cast || inf.actors, country: inf.country});
     }catch(e){ S.vodInfo.set(it.id, {full: true, plot: ''}); }
@@ -1555,7 +1649,7 @@ function openCast(){
 const castImg = u => { const m = String(u || '').match(/[?&]url=([^&]+)/); return m ? decodeURIComponent(m[1]) : (/^https?:/.test(u || '') ? u : ''); };
 function castUrl(it){
   if(it.type !== 'live') return streamUrl(it);
-  const a = S.acc; return `${a.server}/live/${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}/${it.id}.m3u8`;
+  const a = accOfId(it.id); return `${a.server}/live/${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}/${rawId(it.id)}.m3u8`;
 }
 function castStart(){
   const it = S.playing, d = castCur(); if(!it || !d) return;
@@ -1660,12 +1754,17 @@ const IDB = (() => {
 const vodKey = (kind, pre = SP) => pre + 'cache.' + kind;
 const VOD_FRESH = 6 * 3600 * 1000;
 async function fetchKind(kind){
-  if(kind === 'movie'){
-    const [c, s] = await Promise.all([api({action:'get_vod_categories'}), api({action:'get_vod_streams'})]);
-    return {cats: Array.isArray(c) ? c : [], items: (Array.isArray(s) ? s : []).map(mapMovie)};
-  }
-  const [c, s] = await Promise.all([api({action:'get_series_categories'}), api({action:'get_series'})]);
-  return {cats: Array.isArray(c) ? c : [], items: (Array.isArray(s) ? s : []).map(mapSeries)};
+  const one = async acc => {
+    if(kind === 'movie'){
+      const [c, s] = await Promise.all([api({action:'get_vod_categories'}, acc), api({action:'get_vod_streams'}, acc)]);
+      return {cats: Array.isArray(c) ? c : [], items: (Array.isArray(s) ? s : []).map(mapMovie)};
+    }
+    const [c, s] = await Promise.all([api({action:'get_series_categories'}, acc), api({action:'get_series'}, acc)]);
+    return {cats: Array.isArray(c) ? c : [], items: (Array.isArray(s) ? s : []).map(mapSeries)};
+  };
+  if(!MERGE) return one(S.acc);
+  const {good} = await eachList((pl, acc) => one(acc));
+  return mergeLists(good);
 }
 function setKind(kind, d){
   if(kind === 'movie'){ S.movieCats = d.cats; S.movies = d.items; } else { S.seriesCats = d.cats; S.series = d.items; }
@@ -2106,7 +2205,7 @@ function renderSetPane(){
   const L = $('#list'); L.className = 'setpane';
   const u = S.info?.user_info || {};
   const exp = u.exp_date ? new Date(u.exp_date * 1000).toLocaleDateString('nl-NL', {day:'numeric', month:'long', year:'numeric'}) : 'Onbeperkt';
-  const curPl = PLS.find(x => x.id === ACTIVE);
+  const curPl = MERGE ? (PLE.find(x => x.server === S.acc?.server && x.user === S.acc?.user) || PLE[0]) : PLS.find(x => x.id === ACTIVE);
   let h = '';
   switch(S.setCat){
     case 'account':
@@ -2117,20 +2216,26 @@ function renderSetPane(){
           row('Geldig tot', '', `<span class="vl">${esc(exp)}</span>`) +
           row('Verbindingen in gebruik', 'Zoveel apparaten mogen tegelijk kijken met dit abonnement', `<span class="vl t">${esc(u.active_cons ?? '?')} van ${esc(u.max_connections ?? '?')}</span>`)) +
         grp('IPTV-accounts op dit apparaat', PLS.map(pl => row(esc(plName(pl)), esc(pl.user + ' · ' + pl.server.replace(/^https?:\/\//, '')),
-          pl.id === ACTIVE ? '<span class="act">In gebruik</span>' : `<button class="btn small" data-pl-use="${pl.id}">Wisselen</button>`, 'plrow')).join('')) +
+          (MERGE ? !pl.off : pl.id === ACTIVE) ? '<span class="act">In gebruik</span>' : MERGE ? '<span class="vl">Uit</span>' : `<button class="btn small" data-pl-use="${pl.id}">Wisselen</button>`, 'plrow')).join('')) +
         '<div class="acts"><button class="btn" id="plAdd">Account toevoegen</button><button class="btn danger" id="logout">Uitloggen</button></div>' +
         '';
       if(window.ACC && ACC.available) h = h.replace('</div>', '</div>' + ACC.settingsHtml());
       break;
     case 'playlists':
-      h = head('Afspeellijsten', 'Gebruik meerdere IPTV-abonnementen naast elkaar') +
-        grp('', PLS.map(pl => row(esc(plName(pl)), esc(pl.user + ' · ' + pl.server.replace(/^https?:\/\//, '')),
-          pl.id === ACTIVE ? '<span class="act">In gebruik</span>' : `<div class="acts"><button class="btn small" data-pl-use="${pl.id}">Gebruiken</button><button class="btn small ghost" data-pl-del="${pl.id}">Verwijderen</button></div>`, 'plrow')).join('')) +
-        grp('Deze afspeellijst',
-          row('Lijsten opnieuw laden', 'Haal zenders, films en series opnieuw op bij je provider', '<button class="btn small ghost" id="refresh">Opnieuw laden</button>') +
-          row('Inloggegevens wijzigen', 'Bijvoorbeeld na een nieuw wachtwoord van je provider', '<button class="btn small ghost" id="relogin">Wijzigen</button>')) +
-        '<div class="acts"><button class="btn" id="plAdd">Afspeellijst toevoegen</button></div>' +
-        '<p class="note" style="padding-left:4px">Favorieten, Verder kijken en instellingen voor geluid worden per afspeellijst bewaard.</p>';
+      { const multi = PLS.length >= 2, together = gget('together', true) !== false;
+        const tag = pl => multi && together ? `<span class="pltag c${plNum(pl.id) % 4}"><i></i>${esc(plName(pl))}</span>` : '';
+        h = head('Afspeellijsten', 'Gebruik meerdere IPTV-abonnementen naast elkaar') +
+          (multi ? grp('Hoe gebruiken', row('Alle afspeellijsten samen', 'Zenders, films en series van al je afspeellijsten in één overzicht. Verder kijken en Favorieten tonen alles bij elkaar.',
+            `<button class="tg${together ? ' on' : ''}" id="plTogether" role="switch" aria-checked="${together}"></button>`)) : '') +
+          grp(multi && together ? 'Je afspeellijsten' : '', PLS.map(pl => row(tag(pl) + esc(plName(pl)), esc(pl.user + ' · ' + pl.server.replace(/^https?:\/\//, '')),
+            multi && together
+              ? `<div class="acts"><button class="tg${pl.off ? '' : ' on'}" data-pl-on="${pl.id}" role="switch" aria-checked="${!pl.off}" aria-label="${esc(plName(pl))} gebruiken"></button><button class="btn small ghost" data-pl-del="${pl.id}">Verwijderen</button></div>`
+              : pl.id === ACTIVE ? '<span class="act">In gebruik</span>' : `<div class="acts"><button class="btn small" data-pl-use="${pl.id}">Gebruiken</button><button class="btn small ghost" data-pl-del="${pl.id}">Verwijderen</button></div>`, 'plrow')).join('')) +
+          grp(MERGE ? '' : 'Deze afspeellijst',
+            row('Lijsten opnieuw laden', 'Haal zenders, films en series opnieuw op bij je provider', '<button class="btn small ghost" id="refresh">Opnieuw laden</button>') +
+            (MERGE ? '' : row('Inloggegevens wijzigen', 'Bijvoorbeeld na een nieuw wachtwoord van je provider', '<button class="btn small ghost" id="relogin">Wijzigen</button>'))) +
+          '<div class="acts"><button class="btn" id="plAdd">Afspeellijst toevoegen</button></div>' +
+          `<p class="note" style="padding-left:4px">${MERGE ? 'Elke zender, film en serie krijgt het label van zijn afspeellijst. Staat iets in allebei de lijsten, dan zie je het twee keer en kies je zelf welke.' : 'Favorieten, Verder kijken en instellingen voor geluid worden per afspeellijst bewaard.'}</p>`; }
       break;
     case 'guide':
       h = head('Tv-gids', 'Programma-informatie bij de zenders') +
@@ -2241,6 +2346,15 @@ function bindSetPane(){
   const on = (id, fn) => { const el = L.querySelector('#' + id); if(el) el.addEventListener('click', fn); };
   if(window.ACC) ACC.bindSettings(L);
   // Afspeellijsten
+  on('plTogether', () => { stopVideo(); gset('together', gget('together', true) === false); location.reload(); });
+  L.querySelectorAll('[data-pl-on]').forEach(b => b.addEventListener('click', () => {
+    const pl = PLS.find(x => x.id === b.dataset.plOn); if(!pl) return;
+    if(!pl.off && PLS.filter(x => !x.off).length <= 1){ showMsg('Er moet minstens één afspeellijst aan staan.', 3000); return; }
+    pl.off = !pl.off; gset('playlists', PLS);
+    if(!pl.off && !PLS.some(x => x.id === ACTIVE && !x.off)) gset('activePl', pl.id);
+    if(pl.off && pl.id === ACTIVE){ const n = PLS.find(x => !x.off); if(n) gset('activePl', n.id); }
+    stopVideo(); location.reload();
+  }));
   L.querySelectorAll('[data-pl-use]').forEach(b => b.addEventListener('click', () => { stopVideo(); gset('activePl', b.dataset.plUse); location.reload(); }));
   L.querySelectorAll('[data-pl-del]').forEach(b => b.addEventListener('click', () => {
     const pl = PLS.find(x => x.id === b.dataset.plDel);
@@ -2277,7 +2391,7 @@ function bindSetPane(){
   });
   on('refresh', async () => {
     const b = $('#refresh'); b.disabled = true; b.textContent = 'Laden…';
-    try{ await login(S.acc.server, S.acc.user, S.acc.pass); S.movies = S.series = null; S.spot = {}; S.epg.clear(); await IDB.del(vodKey('movie')); await IDB.del(vodKey('series')); b.textContent = 'Bijgewerkt'; }
+    try{ if(MERGE) await loginAll(); else await login(S.acc.server, S.acc.user, S.acc.pass); S.movies = S.series = null; S.spot = {}; S.epg.clear(); await IDB.del(vodKey('movie')); await IDB.del(vodKey('series')); b.textContent = 'Bijgewerkt'; }
     catch(e){ b.textContent = 'Mislukt'; showMsg(e.message, 4000); }
     b.disabled = false;
   });
@@ -2375,7 +2489,7 @@ function rowEl(c, i){
   r.className = 'row tile' + (isFav('live', c.id) ? ' fav' : '') + (isPlaying(c) ? ' playing' : '');
   r.dataset.i = i; r.dataset.id = c.id;
   r.innerHTML = `<div class="r1"><span class="logo">${c.icon ? `<img loading="lazy" src="${esc(c.icon)}" alt="">` : ''}</span>` +
-    `<span class="nmw"><span class="cname">${esc(c.name)}</span><span class="num t">${c.num ? 'Kanaal ' + esc(c.num) : ''}</span></span>` +
+    `<span class="nmw"><span class="cname">${esc(c.name)}</span><span class="num t">${plTag(c)}${c.num ? 'Kanaal ' + esc(c.num) : ''}</span></span>` +
     `<span class="eq"><i></i><i></i><i></i></span><button class="star" title="Favoriet" aria-label="Favoriet">${STAR}</button></div>` +
     `<span class="now"></span><span class="pbar off"><i></i></span><span class="next t"></span>`;
   paintRow(r, c.id);
@@ -2395,7 +2509,7 @@ function cardEl(it, i){
   const sub = ep ? `<small>Seizoen ${esc(it.season)}, afl. ${esc(it.ep)}</small>` : '';
   const left = r && S.type === 'resume' ? `<span class="cleft">${fmtLeft(r.d - r.t)}</span>` : '';
   d.innerHTML = `<div class="poster"><span class="ph">${ph}</span>${icon ? `<img loading="lazy" src="${esc(icon)}" alt="">` : ''}` +
-    `${r ? `<div class="cprog"><i style="width:${Math.min(100, r.t / r.d * 100)}%"></i></div>` : ''}${seen ? `<span class="seen">${CHECK}</span>` : ''}</div>` +
+    `${r ? `<div class="cprog"><i style="width:${Math.min(100, r.t / r.d * 100)}%"></i></div>` : ''}${seen ? `<span class="seen">${CHECK}</span>` : ''}${plTag(it, true)}${S.type === 'resume' ? '' : starBtn(it)}</div>` +
     `<span class="favdot">${STAR}</span><div class="ctitle">${esc(title)}${sub}${left}</div>`;
   return d;
 }
@@ -2427,11 +2541,13 @@ $('#list').addEventListener('click', e => {
   const sb = e.target.closest('.sortbtn');
   if(sb){ setSort(sb.dataset.kind, sb.dataset.sort); return; }
   if(e.target.closest('.back')){ S.seriesOpen = null; S.reload?.(); return; }
+  if(e.target.closest('[data-save]') && S.seriesOpen){ starToggle(e.target.closest('[data-save]'), S.seriesOpen); return; }
   const season = e.target.closest('.season');
   if(season){ S.showSeason?.(season.dataset.season); return; }
   const el = e.target.closest('[data-i]'); if(!el) return;
   const i = Number(el.dataset.i), it = S.items[i];
   if(e.target.closest('.star')){ toggleFav(it); el.classList.toggle('fav', isFav(it.type, it.id)); return; }
+  if(e.target.closest('.cstar')){ starToggle(e.target.closest('.cstar'), it); el.classList.toggle('fav', isFav(it.type, it.id)); return; }
   if(it.type === 'live'){
     if(S.sel === i && isPlaying(it)) enterFull();
     else { select(i, {scroll:false}); playItem(it); }
@@ -2464,13 +2580,21 @@ $('#list').addEventListener('click', e => {
   L.addEventListener('contextmenu', e => { if(PHONE) e.preventDefault(); });
 })();
 $('#list').addEventListener('dblclick', e => {
-  const el = e.target.closest('[data-i]'); if(!el || e.target.closest('.star')) return;
+  const el = e.target.closest('[data-i]'); if(!el || e.target.closest('.star, .cstar')) return;
   const it = S.items[Number(el.dataset.i)];
   if(it?.type === 'movie') playItem(it);
 });
 
 /* ---------- Favorites ---------- */
 function isFav(type, id){ return (S.fav[type] || []).some(x => x.id === id); }
+// Telefoon en computer: een ster op elke poster van een film of serie om hem te bewaren
+const starBtn = it => TV || (it.type !== 'movie' && it.type !== 'series') ? '' :
+  `<button class="cstar${isFav(it.type, it.id) ? ' on' : ''}" type="button" aria-label="${isFav(it.type, it.id) ? 'Uit favorieten halen' : 'Bewaren'}">${isFav(it.type, it.id) ? STARF : STAR}</button>`;
+function starToggle(btn, it){
+  toggleFav(it); const on = isFav(it.type, it.id);
+  btn.classList.toggle('on', on); btn.innerHTML = on ? STARF : STAR; btn.setAttribute('aria-label', on ? 'Uit favorieten halen' : 'Bewaren');
+  if(btn.classList.contains('savebtn')) btn.innerHTML = (on ? STARF + 'Bewaard' : STAR + 'Bewaren');
+}
 function toggleFav(it){
   const arr = S.fav[it.type]; if(!arr) return;
   const i = arr.findIndex(x => x.id === it.id);
@@ -2492,7 +2616,7 @@ function clearEpgQueue(){ for(const id of epgQ){ const e = S.epg.get(id); if(e?.
 function pumpEpg(){
   while(epgActive < 4 && epgQ.length){
     const id = epgQ.shift(); epgActive++;
-    api({action:'get_short_epg', stream_id:id, limit:5}).then(d => {
+    api({action:'get_short_epg', stream_id: rawId(id), limit:5}, accOfId(id)).then(d => {
       const t = nowS();
       const l = (d?.epg_listings || []).map(x => ({
         t: b64(x.title), d: b64(x.description),
@@ -2598,7 +2722,7 @@ function showInfo(it){
   if(isMovie && !extra){
     clearTimeout(infoTimer);
     infoTimer = setTimeout(() => {
-      api({action:'get_vod_info', vod_id: it.id}).then(d => {
+      api({action:'get_vod_info', vod_id: rawId(it.id)}, accOfId(it.id)).then(d => {
         const inf = d?.info || {};
         S.vodInfo.set(it.id, {plot: inf.plot || inf.description || '', genre: inf.genre, duration: inf.duration, year: (inf.releasedate || inf.release_date || '').slice(0, 4)});
         if(S.items[S.sel]?.id === it.id && (S.type === 'movie' || S.type === 'resume' || S.type === 'search' || S.type === 'moviedetail')) showInfo(it);
@@ -2631,7 +2755,7 @@ function bindActions(it){
 /* ---------- Series ---------- */
 // Alle afleveringen van een serie, op volgorde over alle seizoenen (voor "volgende aflevering")
 const SERIESEPS = {};
-const epObj = (s, sn, e) => ({type:'episode', id:e.id, name:e.title || ('Aflevering ' + e.episode_num), ep:e.episode_num, season:sn,
+const epObj = (s, sn, e) => ({type:'episode', id: MERGE ? tagId(plOfId(s.id), e.id) : e.id, pl: MERGE ? plOfId(s.id) : undefined, name:e.title || ('Aflevering ' + e.episode_num), ep:e.episode_num, season:sn,
   ext:e.container_extension, plot:e.info?.plot || '', dur:e.info?.duration || '', series:s.name,
   seriesId:s.id, seriesIcon:s.icon, icon:IMG(e.info?.movie_image) || s.icon});
 async function nextEpisode(it){
@@ -2645,7 +2769,7 @@ async function nextEpisode(it){
   let c = SERIESEPS[it.seriesId];
   if(!c){
     try{
-      const d = await api({action:'get_series_info', series_id: it.seriesId});
+      const d = await api({action:'get_series_info', series_id: rawId(it.seriesId)}, accOfId(it.seriesId));
       c = SERIESEPS[it.seriesId] = {s: {id: it.seriesId, name: it.series, icon: it.seriesIcon}, eps: d?.episodes || {}};
     }catch(e){ return null; }
   }
@@ -2660,7 +2784,7 @@ async function openSeries(s){
   const L = $('#list'); L.className = 'eps'; L.innerHTML = '<div class="empty">Afleveringen laden…</div>';
   S.type = 'loading'; S.items = []; S.sel = -1; S.list = {ensure(){}};
   let d;
-  try{ d = await api({action:'get_series_info', series_id: s.id}); }
+  try{ d = await api({action:'get_series_info', series_id: rawId(s.id)}, accOfId(s.id)); }
   catch(e){ if(S.seriesOpen === s) L.innerHTML = `<div class="empty">Kon de afleveringen niet laden. ${esc(e.message)}</div>`; return; }
   if(S.seriesOpen !== s) return;
   const eps = d?.episodes || {};
@@ -2669,7 +2793,7 @@ async function openSeries(s){
   const showSeason = sn => {
     const list = (eps[sn] || []).map(e => epObj(s, sn, e));
     S.type = 'episode'; S.items = list; S.sel = -1;
-    L.innerHTML = `<div class="ephead"><button class="back">${CHEV}Alle series</button><h2>${esc(s.name)}</h2>
+    L.innerHTML = `<div class="ephead"><button class="back">${CHEV}Alle series</button><h2>${esc(s.name)}</h2>${TV ? '' : `<button class="savebtn${isFav('series', s.id) ? ' on' : ''}" type="button" data-save>${isFav('series', s.id) ? STARF + 'Bewaard' : STAR + 'Bewaren'}</button>`}
       <div class="seasons">${seasons.map(n => `<button class="season${n === sn ? ' on' : ''}" data-season="${esc(n)}">Seizoen ${esc(n)}</button>`).join('')}</div></div>` +
       (list.length ? list.map((e, i) => epRow(e, i)).join('')
         : '<div class="empty">Dit seizoen heeft geen afleveringen.</div>');
@@ -2684,10 +2808,10 @@ async function openSeries(s){
 /* ---------- Playback ---------- */
 let hls = null, mts = null, msgTimer = null;
 function streamUrl(it){
-  const a = S.acc, u = encodeURIComponent(a.user), p = encodeURIComponent(a.pass);
-  if(it.type === 'live') return `${a.server}/live/${u}/${p}/${it.id}.${S.fmt}`;
-  if(it.type === 'movie') return `${a.server}/movie/${u}/${p}/${it.id}.${it.ext || 'mp4'}`;
-  return `${a.server}/series/${u}/${p}/${it.id}.${it.ext || 'mp4'}`;
+  const a = accOfId(it.id), u = encodeURIComponent(a.user), p = encodeURIComponent(a.pass), id = rawId(it.id);
+  if(it.type === 'live') return `${a.server}/live/${u}/${p}/${id}.${S.fmt}`;
+  if(it.type === 'movie') return `${a.server}/movie/${u}/${p}/${id}.${it.ext || 'mp4'}`;
+  return `${a.server}/series/${u}/${p}/${id}.${it.ext || 'mp4'}`;
 }
 function showMsg(t, ms, sticky){ const m = $('#msg'); m.textContent = t; m.dataset.sticky = sticky ? '1' : ''; m.classList.remove('hidden'); clearTimeout(msgTimer); if(ms) msgTimer = setTimeout(hideMsg, ms); }
 function hideMsg(){ $('#msg').classList.add('hidden'); }
@@ -2865,8 +2989,8 @@ function natUrls(it, live){
     const u = streamUrl(it);
     return IOS && /\.(mp4|m4v|mov)$/i.test(u) ? [u, u + '#vlc'] : [u];
   }
-  const a = S.acc, u = encodeURIComponent(a.user), p = encodeURIComponent(a.pass);
-  const m = `${a.server}/live/${u}/${p}/${it.id}.m3u8`, t = `${a.server}/live/${u}/${p}/${it.id}.ts`;
+  const a = accOfId(it.id), u = encodeURIComponent(a.user), p = encodeURIComponent(a.pass), id = rawId(it.id);
+  const m = `${a.server}/live/${u}/${p}/${id}.m3u8`, t = `${a.server}/live/${u}/${p}/${id}.ts`;
   return IOS ? [m, t, m + '#vlc'] : [m, t];
 }
 function natStart(it, at, live, urlIdx = 0){
@@ -4093,6 +4217,20 @@ function renderVodOsd(throttle){
     if(msg) $('#lErr').textContent = msg;
   };
   if(window.ACC && !(await ACC.boot().catch(() => true))) return;
+  if(MERGE){
+    // Alle afspeellijsten samen: eerst wat bewaard is, daarna alle lijsten op de achtergrond verversen
+    document.documentElement.classList.add('boot');
+    const c = await IDB.get(SP + 'cache.live');
+    if(c && Array.isArray(c.live) && c.live.length){
+      S.acc = plAcc(PLE[0]); S.info = c.info; S.liveCats = c.cats || []; S.live = c.live;
+      startApp(); document.documentElement.classList.remove('boot');
+      loginAll().catch(() => {});
+      return;
+    }
+    try{ await loginAll(); startApp(); document.documentElement.classList.remove('boot'); }
+    catch(e){ document.documentElement.classList.remove('boot'); $('#lErr').textContent = e.message; }
+    return;
+  }
   if(!acc || gget('addFrom', null)){ showLogin(); return; }
   document.documentElement.classList.add('boot');
   // Eerst wat op het apparaat bewaard is: dan staat Home er meteen. Daarna op de achtergrond verversen.

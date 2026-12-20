@@ -120,53 +120,70 @@ function changed(k){
   if(k === 'watched') pending.resume = true;
   clearTimeout(timer); timer = setTimeout(flush, 4000);
 }
-const curCid = () => (PLS.find(x => x.id === ACTIVE) || {}).cid;
+// Lijsten van deze sessie (één, of allemaal samen) en hun account-id. In "samen" hebben ids een eigen reeks per lijst;
+// naar het account gaan altijd de echte ids van de provider, zodat andere apparaten (ook met één lijst) ze begrijpen.
+const M = () => window.IBSMERGE || {tag: (p, id) => id, pl: () => ACTIVE, raw: id => id, pls: () => [ACTIVE]};
+const cidOf = pl => (PLS.find(x => x.id === pl) || {}).cid;
+const splitKey = k => { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(i + 1)]; };
+const rawItem = it => { const o = Object.assign({}, it || {}); if(o.id != null) o.id = M().raw(o.id); if(o.seriesId != null) o.seriesId = M().raw(o.seriesId); delete o.pl; return o; };
+const tagItem = (pl, it) => { const o = Object.assign({}, it || {}); if(o.id != null) o.id = M().tag(pl, o.id); if(o.seriesId != null) o.seriesId = M().tag(pl, o.seriesId); if(M().on) o.pl = pl; return o; };
 let lastPushed = {};
 async function flush(){
-  const cid = curCid(); if(!USER || !cid) return;
+  if(!USER) return;
   try{
     if(pending.resume){
       pending.resume = false;
       const rows = [];
+      const keyFor = (k) => { const [t, id] = splitKey(k), pl = M().pl(id), cid = cidOf(pl); return cid ? cid + ':' + t + ':' + M().raw(id) : null; };
       for(const [k, r] of Object.entries(RES)){
         if(lastPushed[k] === r.at) continue;
-        const it = r.item || {};
-        rows.push({user_id: USER.id, item_key: cid + ':' + k, updated_at: new Date(r.at).toISOString(),
+        const key = keyFor(k); if(!key) continue;
+        const it = rawItem(r.item);
+        rows.push({user_id: USER.id, item_key: key, updated_at: new Date(r.at).toISOString(),
           data: {t: Math.round(r.t), d: Math.round(r.d), at: r.at, item: it, title: it.series || it.name || '', ep: it.type === 'episode' ? `S${it.season} E${it.ep}` : '', where: DEVNAME(), pct: r.d ? Math.round(r.t / r.d * 100) : 0}});
         lastPushed[k] = r.at;
       }
       for(const [k, at] of Object.entries(WATCHED)){
         if(RES[k] || lastPushed[k] === at || Date.now() - at > 3 * 864e5) continue;
-        rows.push({user_id: USER.id, item_key: cid + ':' + k, updated_at: new Date(at).toISOString(), data: {done: true, at}});
+        const key = keyFor(k); if(!key) continue;
+        rows.push({user_id: USER.id, item_key: key, updated_at: new Date(at).toISOString(), data: {done: true, at}});
         lastPushed[k] = at;
       }
       for(let i = 0; i < rows.length; i += 200) await sb.from('progress').upsert(rows.slice(i, i + 200));
     }
     if(favDirty){
       favDirty = false;
+      const per = {};
+      for(const pl of M().pls()){ const cid = cidOf(pl); if(cid) per[cid] = {live: [], movie: [], series: []}; }
+      for(const t of ['live', 'movie', 'series']) for(const x of (S.fav[t] || [])){
+        const cid = cidOf(M().pl(x.id)); if(cid && per[cid]) per[cid][t].push(rawItem(x));
+      }
+      if(!Object.keys(per).length) return;
       const cur = chk(await sb.from('user_state').select('favorites').maybeSingle()) || {favorites: {}};
-      const f = Object.assign({}, cur.favorites || {}); f[cid] = S.fav;
-      await sb.from('user_state').upsert({user_id: USER.id, favorites: f, updated_at: new Date().toISOString()});
+      await sb.from('user_state').upsert({user_id: USER.id, favorites: Object.assign({}, cur.favorites || {}, per), updated_at: new Date().toISOString()});
     }
   }catch(e){}
 }
 async function syncProgress(){
-  const cid = curCid(); if(!USER || !cid || st().share === false) return false;
+  if(!USER || st().share === false) return false;
   let ch = false;
-  const rows = chk(await sb.from('progress').select('item_key,data').like('item_key', cid + ':%').order('updated_at', {ascending: false}).limit(400));
-  for(const row of rows){
-    const k = row.item_key.slice(cid.length + 1), d = row.data || {};
-    const mine = RES[k];
-    if(d.done){ if(mine && mine.at < d.at){ delete RES[k]; WATCHED[k] = d.at; ch = true; } continue; }
-    if(!mine || mine.at < d.at){ if(WATCHED[k] && WATCHED[k] >= d.at) continue; RES[k] = {t: d.t, d: d.d, at: d.at, item: d.item}; lastPushed[k] = d.at; ch = true; }
-  }
   const sf = chk(await sb.from('user_state').select('favorites').maybeSingle());
-  const fav = sf && sf.favorites && sf.favorites[cid];
-  if(fav && JSON.stringify(fav) !== JSON.stringify(S.fav)){
-    for(const t of ['live', 'movie', 'series']){ const a = new Set([...(S.fav[t] || []), ...(fav[t] || [])]); S.fav[t] = [...a]; }
-    store('fav', S.fav); ch = true;
+  for(const pl of M().pls()){
+    const cid = cidOf(pl); if(!cid) continue;
+    const rows = chk(await sb.from('progress').select('item_key,data').like('item_key', cid + ':%').order('updated_at', {ascending: false}).limit(400));
+    for(const row of rows){
+      const [t, rid] = splitKey(row.item_key.slice(cid.length + 1)), k = t + ':' + M().tag(pl, rid), d = row.data || {};
+      const mine = RES[k];
+      if(d.done){ if(mine && mine.at < d.at){ delete RES[k]; WATCHED[k] = d.at; ch = true; } continue; }
+      if(!mine || mine.at < d.at){ if(WATCHED[k] && WATCHED[k] >= d.at) continue; RES[k] = {t: d.t, d: d.d, at: d.at, item: tagItem(pl, d.item)}; lastPushed[k] = d.at; ch = true; }
+    }
+    const fav = sf && sf.favorites && sf.favorites[cid];
+    if(fav) for(const t of ['live', 'movie', 'series']){
+      const have = new Set((S.fav[t] || []).map(x => String(x.id)));
+      for(const x of (fav[t] || [])){ const y = tagItem(pl, x); if(!have.has(String(y.id))){ (S.fav[t] = S.fav[t] || []).push(y); have.add(String(y.id)); ch = true; } }
+    }
   }
-  if(ch){ store('resume', RES); store('watched', WATCHED); try{ updateBadge(); }catch(e){} }
+  if(ch){ store('resume', RES); store('watched', WATCHED); store('fav', S.fav); try{ updateBadge(); }catch(e){} }
   return ch;
 }
 
@@ -437,6 +454,8 @@ async function boot(){
     try{
       const r = await syncDown();
       if(r.added && !PLS.some(x => x.id === ACTIVE)){ gset('activePl', PLS[0].id); location.reload(); return; }
+      // Nieuwe lijst uit het account en "samen" staat aan: opnieuw opstarten zodat hij erbij komt
+      if((r.added || r.gone) && gget('together', true) !== false && PLS.filter(x => x.server && !x.off).length >= 2){ location.reload(); return; }
       for(const pl of PLS) if(!pl.cid) await pushPlaylist(pl).catch(() => {});
       await syncProgress();
       const s2 = await subscription(true); if(!canWatch(s2)) { try{ stopVideo(); }catch(e){} expiredScreen(s2); }
