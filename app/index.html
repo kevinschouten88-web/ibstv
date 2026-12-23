@@ -996,6 +996,18 @@ body:not(.phone) .card:hover .cstar,body:not(.phone) .hpo:hover .cstar,body:not(
 .pltag.ov.c2{background:rgba(60,34,18,.85)}.pltag.ov.c3{background:rgba(14,48,38,.85)}.pltag.ov.c0{background:rgba(56,18,40,.85)}
 body.tv .pltag{font-size:12px}
 .sr .lb .pltag{width:fit-content;align-self:flex-start;display:inline-flex}
+
+/* Updates */
+#dlg .box.upd .uv{display:flex;align-items:center;gap:14px;margin:4px 0 16px}
+#dlg .box.upd .uv .ic{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#7C8CFF,#FF7AB6);display:grid;place-items:center;flex:none}
+#dlg .box.upd .uv .ic svg{width:26px;height:26px;color:#fff}
+#dlg .box.upd .uv b{display:block;font-size:17px}#dlg .box.upd .uv small{color:var(--soft);font-size:13px}
+#dlg .box.upd ul{margin:0 0 18px;padding:0 0 0 18px;color:rgba(255,255,255,.82);line-height:1.55;font-size:14.5px}
+#dlg .box.upd .ubar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 8px}
+#dlg .box.upd .ubar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7C8CFF,#FF7AB6);border-radius:99px;transition:width .25s}
+#dlg .box.upd .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-bottom:16px}
+body.tv #dlg .box.upd{width:680px;padding:40px}
+body.tv #dlg .box.upd .uv b{font-size:24px}body.tv #dlg .box.upd ul,body.tv #dlg .box.upd p{font-size:19px}
 </style>
 </head>
 <body>
@@ -1087,7 +1099,7 @@ const STARF = STAR.replace('fill="none"', 'fill="currentColor"');
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
 
 const CFG = window.IPTV || {};
-const VERSION = (UA.match(/IBStv(?:TV|Phone|iOS)\/([\d.]+)/) || [])[1] || '1.3.2';
+const VERSION = (UA.match(/IBStv(?:TV|Phone|iOS|Mac|PC)\/([\d.]+)/) || [])[1] || '1.3.2';
 const IOS = /IBStviOS/.test(UA);
 // iPhone en de Android-app spelen alles met hun eigen speler (die het formaat zelf herkent)
 const NATALL = IOS || /IBStv(TV|Phone)\//.test(UA);
@@ -1290,6 +1302,7 @@ function applySettings(){
 }
 
 function startApp(){
+  setTimeout(() => UPD.auto(), 0);
   setTimeout(() => { ensure('movie', true).then(() => ensure('series', true)); }, 2500);
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   applySettings(); updateBadge(); tickClock();
@@ -2302,10 +2315,13 @@ function renderSetPane(){
       break;
     case 'about':
       h = head('Over IBStv', 'Versie ' + VERSION) +
-        grp('', row('Versie', '', `<span class="vl t">${VERSION}</span>`) +
+        (UPD.can ? grp('Updates', row('Versie', '', `<span class="vl t">${VERSION}</span>`) +
+            row('Updates', `<span id="updNote">${(() => { const l = UPD.last(); return l ? (l.newer ? 'Versie ' + esc(l.v) + ' staat klaar' : 'Je hebt de nieuwste versie · gecontroleerd ' + new Date(l.at).toLocaleString('nl-NL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})) : 'Nog niet gecontroleerd'; })()}</span>`, '<button class="btn small ghost" id="updCheck">Zoeken naar updates</button>') +
+            row('Automatisch controleren', 'Bij het opstarten kijkt IBStv of er een nieuwe versie is en vraagt of je wilt bijwerken', `<button class="tg${gget('autoUpd', true) === false ? '' : ' on'}" id="updAuto" role="switch" aria-checked="${gget('autoUpd', true) !== false}"></button>`)) : '') +
+        grp('', (UPD.can ? '' : row('Versie', '', `<span class="vl t">${VERSION}</span>`)) +
             (NATIVE ? '' : row('Omzetprogramma (ffmpeg)', '', '<span class="vl" id="ffAbout">Controleren…</span>')) +
             row('Wat IBStv is', 'IBStv is een speler. Hij levert zelf geen zenders, films of series; die komen van je eigen IPTV-abonnement.', '') +
-            row('Privacy', 'IBStv verzamelt geen gegevens. Je login en voortgang blijven op dit apparaat.', `<a class="btn small ghost" href="${SITE}/privacy.html" target="_blank" rel="noopener">Privacybeleid</a>`) +
+            row('Privacy', 'Zonder IBStv-account blijft alles op dit apparaat. Met een account worden je afspeellijsten versleuteld bewaard, zodat alleen jij ze kunt lezen.', `<a class="btn small ghost" href="${SITE}/privacy.html" target="_blank" rel="noopener">Privacybeleid</a>`) +
             row('Hulp en contact', '', `<a class="btn small ghost" href="${SITE}/" target="_blank" rel="noopener">Supportpagina</a>`)) +
         `<p class="note" style="padding-left:4px">${IOS
           ? 'IBStv gebruikt open-source onderdelen: VLCKit (LGPL 2.1, broncode op code.videolan.org), hls.js en mpegts.js (Apache 2.0) en de lettertypen Figtree en Bricolage Grotesque (SIL Open Font License).'
@@ -2345,6 +2361,8 @@ function bindSetPane(){
   }));
   const on = (id, fn) => { const el = L.querySelector('#' + id); if(el) el.addEventListener('click', fn); };
   if(window.ACC) ACC.bindSettings(L);
+  on('updCheck', e => UPD.manual(e.currentTarget, L.querySelector('#updNote')));
+  on('updAuto', e => { const v = gget('autoUpd', true) === false; gset('autoUpd', v); e.currentTarget.classList.toggle('on', v); e.currentTarget.setAttribute('aria-checked', v); });
   // Afspeellijsten
   on('plTogether', () => { stopVideo(); gset('together', gget('together', true) === false); location.reload(); });
   L.querySelectorAll('[data-pl-on]').forEach(b => b.addEventListener('click', () => {
@@ -3888,6 +3906,7 @@ const tvVisible = el => {
   return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
 };
 function tvScope(){
+  if(!$('#dlg').classList.contains('hidden')) return $('#dlg .box');
   if(!$('#login').classList.contains('hidden')) return $('#login');
   if(groupsOpen()) return $('#gdrawer .gpanel');
   if(!$('#resumeBox').classList.contains('hidden')) return $('#resumeBox');
@@ -4123,6 +4142,7 @@ window.appBack = function(){
 window.tvBack = function(){
   const ae = document.activeElement;
   if(ae && ae.matches('input')){ ae.blur(); tvSync(); return true; }
+  if(!$('#dlg').classList.contains('hidden')){ $('#dlg').click(); setTimeout(tvSync, 60); return true; }
   if(groupsOpen()){ closeGroups(); setTimeout(() => tvFocus($('#cats .gbtn')), 60); return true; }
   if(!$('#tracks').classList.contains('hidden')){ openTracks(false); tvHints(); return true; }
   if(!$('#resumeBox').classList.contains('hidden') || document.body.classList.contains('full')){ goBack(); setTimeout(tvSync, 60); return true; }
@@ -4205,6 +4225,152 @@ function renderVodOsd(throttle){
       <div class="onext">Geluid: ${esc(aud ? aud.label : 'standaard')}  ·  Ondertitels: ${esc(sub ? sub.label : 'uit')}</div></div>
     <div class="oclock t">${new Date().toLocaleTimeString('nl-NL', {hour:'2-digit', minute:'2-digit'})}</div>`;
 }
+
+
+/* ---------- Updates: de app werkt zichzelf bij (Android-telefoon, Google TV en Mac) ---------- */
+const UPD = (() => {
+  const android = !!(window.IBSApp && IBSApp.updateCheck);
+  let key = null;
+  try{ key = new URLSearchParams(location.search).get('ibsk'); }catch(e){}
+  const mac = !android && !!key && /Mac/i.test(navigator.platform || navigator.userAgent);
+  const can = android || mac;
+  const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for(let i = 0; i < Math.max(x.length, y.length); i++){ const d = (x[i] || 0) - (y[i] || 0); if(d) return d > 0 ? 1 : -1; } return 0; };
+  const mb = n => (n / 1048576).toLocaleString('nl-NL', {maximumFractionDigits: 1}) + ' MB';
+  const DLI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>';
+  const desk = a => fetch('/__update?a=' + a, {headers: {'X-IBS-Key': key}, cache: 'no-store'}).then(r => r.json().then(j => { if(!r.ok) throw new Error(j.error || 'Mislukt'); return j; }));
+  let info = null, waiting = null, box = null, close = null, permWait = false, poll = null;
+  const head = (title, sub) => `<h3>${esc(title)}</h3><div class="uv"><div class="ic">${DLI}</div><div><b>IBStv ${esc(info.version)}</b><small>${esc(sub)}</small></div></div>`;
+  function open(html, bind){
+    if(!box || $('#dlg').classList.contains('hidden')) close = dialog('', (B, c) => { box = B; });
+    box.classList.add('upd'); box.innerHTML = html; bind && bind(box);
+    if(TV) setTimeout(() => { try{ tvFocus(box.querySelector('[data-first]') || box.querySelector('button')); }catch(e){} }, 60);
+  }
+  const shut = () => { clearInterval(poll); if(close) close(); box = null; close = null; };
+
+  function check(){
+    if(!can) return Promise.resolve(null);
+    gset('updChecked', Date.now());
+    const norm = j => {
+      if(android){ const d = typeof j === 'string' ? JSON.parse(j) : j; return {version: d.version, notes: d.notes || [], size: d.apk && d.apk.size, url: d.apk && d.apk.url, sha: d.apk && d.apk.sha256}; }
+      return {version: j.version, notes: j.notes || [], size: j.size, blocked: j.blocked, ok: j.ok, current: j.current};
+    };
+    const p = android ? new Promise((res, rej) => { waiting = {res, rej}; IBSApp.updateCheck(); setTimeout(() => { if(waiting){ waiting.rej(new Error('Controleren op updates lukte niet.')); waiting = null; } }, 25000); }) : desk('check');
+    return p.then(j => { info = norm(j); info.newer = !!info.version && cmp(info.version, info.current || VERSION) > 0 && (android || info.ok !== false); gset('updLast', {v: info.version, newer: info.newer, at: Date.now()}); return info; });
+  }
+
+  function ask(){
+    const notes = info.notes && info.notes.length ? `<ul>${info.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p>Kleine verbeteringen en reparaties.</p>';
+    if(mac && info.blocked){
+      open(head('Update beschikbaar', 'Je hebt nu ' + (info.current || VERSION)) + notes + `<p class="note">${esc(info.blocked)}</p>
+        <div class="row2"><button class="btn ghost" data-x>Later</button><button class="btn" data-dmg data-first>Nieuwe versie downloaden</button></div>`, B => {
+        B.querySelector('[data-x]').onclick = later;
+        B.querySelector('[data-dmg]').onclick = () => { window.open('https://github.com/kevinschouten88-web/ibstv/releases/tag/mac-latest', '_blank'); shut(); };
+      });
+      return;
+    }
+    open(head('Update beschikbaar', 'Je hebt nu ' + (info.current || VERSION) + (info.size ? ' · ' + mb(info.size) : '')) + notes +
+      `<div class="row2"><button class="btn ghost" data-x>Later</button><button class="btn" data-go data-first>${mac ? 'Bijwerken en herstarten' : 'Nu bijwerken'}</button></div>`, B => {
+      B.querySelector('[data-x]').onclick = later;
+      B.querySelector('[data-go]').onclick = start;
+    });
+  }
+  function later(){ gset('updSkip', {v: info && info.version, at: Date.now()}); shut(); }
+  function progress(done, total){
+    if(!box) return;
+    const p = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+    const bar = box.querySelector('.ubar i'), m = box.querySelector('.meta');
+    if(bar) bar.style.width = p + '%';
+    if(m) m.innerHTML = `<span>${total ? mb(done) + ' van ' + mb(total) : mb(done)}</span><span>${total ? p + '%' : ''}</span>`;
+  }
+  function start(){
+    open(`<h3>Bijwerken…</h3><div class="uv"><div class="ic">${DLI}</div><div><b>IBStv ${esc(info.version)} downloaden</b><small>Je kunt gewoon blijven kijken</small></div></div>
+      <div class="ubar"><i></i></div><div class="meta"><span>Starten…</span><span></span></div><div class="row2"><button class="btn ghost" data-x data-first>Annuleren</button></div>`, B => {
+      B.querySelector('[data-x]').onclick = () => { if(android) IBSApp.updateCancel(); else desk('cancel').catch(() => {}); shut(); };
+    });
+    if(android){ IBSApp.updateDownload(info.url, info.sha, String(info.size || 0)); return; }
+    desk('download').catch(e => fail(e.message));
+    clearInterval(poll);
+    poll = setInterval(async () => {
+      try{
+        const s = await desk('status');
+        if(s.phase === 'downloading') progress(s.done, s.total);
+        else if(s.phase === 'unpacking'){ progress(1, 1); const m = box && box.querySelector('.meta'); if(m) m.innerHTML = '<span>Uitpakken…</span><span>100%</span>'; }
+        else if(s.phase === 'ready'){
+          clearInterval(poll);
+          open(`<h3>IBStv start opnieuw</h3><p>De nieuwe versie is gecontroleerd. IBStv sluit even af en opent dan vanzelf weer.</p>`);
+          stopVideo(); try{ window.ACC && ACC.flush(); }catch(e){}
+          setTimeout(() => desk('apply').catch(e => fail(e.message)), 800);
+        }else if(s.phase === 'error'){ clearInterval(poll); fail(s.error); }
+      }catch(e){}
+    }, 400);
+  }
+  function ready(){
+    open(head('Klaar om te installeren', 'Gedownload en gecontroleerd') +
+      `<p>Android vraagt nu of je de update wilt installeren. Kies <b>Installeren</b>. Je afspeellijsten, voortgang en instellingen blijven bewaard.</p>
+      <div class="row2"><button class="btn ghost" data-x>Later</button><button class="btn" data-in data-first>Installeren</button></div>`, B => {
+      B.querySelector('[data-x]').onclick = shut;
+      B.querySelector('[data-in]').onclick = install;
+    });
+  }
+  function install(){
+    try{ window.ACC && ACC.flush(); }catch(e){}
+    const r = IBSApp.updateInstall();
+    if(r === 'perm'){
+      permWait = true;
+      open(head('Eén keer toestemming geven', 'Daarna gaat bijwerken vanzelf') +
+        `<p>Android vraagt of IBStv apps mag installeren. Zet <b>Toestaan van deze bron</b> aan en ga terug naar IBStv. De installatie start dan vanzelf.</p>
+        <div class="row2"><button class="btn ghost" data-x>Later</button><button class="btn" data-in data-first>Opnieuw proberen</button></div>`, B => {
+        B.querySelector('[data-x]').onclick = () => { permWait = false; shut(); };
+        B.querySelector('[data-in]').onclick = install;
+      });
+    }else if(r === 'missing'){ fail('Het gedownloade bestand is weg. Download de update opnieuw.'); }
+    else { permWait = false; }
+  }
+  function fail(msg){
+    open(`<h3>Bijwerken lukte niet</h3><p>${esc(msg || 'Er ging iets mis.')}</p><div class="row2"><button class="btn ghost" data-x>Sluiten</button><button class="btn" data-again data-first>Opnieuw proberen</button></div>`, B => {
+      B.querySelector('[data-x]').onclick = shut;
+      B.querySelector('[data-again]').onclick = () => info ? start() : manual();
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && permWait && android){ permWait = false; setTimeout(install, 400); } });
+
+  // Berichten van de Android-app
+  window.ibsUpd = (ev, a, b) => {
+    if(ev === 'info'){ if(waiting){ waiting.res(a); waiting = null; } }
+    else if(ev === 'checkfail'){ if(waiting){ waiting.rej(new Error(a)); waiting = null; } }
+    else if(ev === 'progress') progress(a, b);
+    else if(ev === 'ready') ready();
+    else if(ev === 'error') fail(a);
+    else if(ev === 'cancelled') shut();
+    else if(ev === 'aborted'){ if(box) ready(); }
+  };
+
+  // Handmatig (Instellingen) en automatisch (bij het opstarten)
+  async function manual(btn, note){
+    if(btn){ btn.disabled = true; btn.textContent = 'Zoeken…'; }
+    try{
+      const i = await check();
+      if(i && i.newer) ask();
+      else if(note) note.textContent = 'Je hebt de nieuwste versie · gecontroleerd om ' + new Date().toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit'});
+    }catch(e){ if(note) note.textContent = e.message; else fail(e.message); }
+    if(btn){ btn.disabled = false; btn.textContent = 'Zoeken naar updates'; }
+  }
+  function auto(){
+    if(!can || gget('autoUpd', true) === false) return;
+    if(Date.now() - (gget('updChecked', 0) || 0) < 3 * 3600e3){ const l = gget('updLast', null); if(!(l && l.newer)) return; }
+    setTimeout(async () => {
+      try{
+        const i = await check(); if(!i || !i.newer) return;
+        const sk = gget('updSkip', null);
+        if(sk && sk.v === i.version && Date.now() - sk.at < 24 * 3600e3) return;
+        if(!$('#dlg').classList.contains('hidden') || document.body.classList.contains('full')) return;   // niet storen tijdens kijken
+        ask();
+      }catch(e){}
+    }, 8000);
+  }
+  return {can, android, mac, manual, auto, last: () => gget('updLast', null)};
+})();
 
 /* ---------- Boot ---------- */
 (async () => {

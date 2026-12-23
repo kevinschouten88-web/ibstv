@@ -29,6 +29,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.util.HashMap;
@@ -51,7 +52,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private NativePlayer player;
     private boolean tv;
-    static final String VERSION = "1.5.1";
+    static final String VERSION = "1.5.2";
     private CastBridge cast;
     // Beeld in beeld: speelt er iets, en in welke verhouding?
     private volatile boolean playing;
@@ -149,6 +150,7 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(player, "IBSPlayer");
         web.addJavascriptInterface(new AppBridge(), "IBSApp");
+        registerInstallReceiver();
         if (!tv) {
             cast = CastBridge.create(this);
             if (cast != null) web.addJavascriptInterface(cast, "IBSCast");
@@ -179,8 +181,121 @@ public class MainActivity extends Activity {
             + "try{var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}IBSApp.stash(JSON.stringify(o));}"
             + "catch(e){try{IBSApp.stash('{}')}catch(x){}}location.replace('" + "https://iptv.local/" + "');</script>";
 
+    // ---------- Updates: zelf de nieuwste APK van GitHub halen, controleren en de installatie starten ----------
+    // Android installeert een update alleen als hij met dezelfde sleutel is ondertekend als deze app.
+    static final String UPDATE_JSON = "https://github.com/kevinschouten88-web/ibstv/releases/download/android-latest/version.json";
+    static final String UPDATE_PREFIX = "https://github.com/kevinschouten88-web/ibstv/releases/download/";
+    static final String ACTION_INSTALL = "nl.iptvspeler.tv.INSTALL_STATUS";
+    private volatile boolean updCancel;
+    private android.content.BroadcastReceiver installReceiver;
+
+    private void js(final String code) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); }); }
+    private static String q(String s) { return org.json.JSONObject.quote(s == null ? "" : s); }
+    private File updFile() { File d = new File(getCacheDir(), "update"); d.mkdirs(); return new File(d, "IBStv.apk"); }
+
+    private void registerInstallReceiver() {
+        installReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) {
+                int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+                if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm != null) { confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); try { startActivity(confirm); } catch (Exception e) { js("window.ibsUpd&&ibsUpd('error'," + q("Installeren kon niet starten.") + ")"); } }
+                } else if (st == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+                    js("window.ibsUpd&&ibsUpd('installed')");
+                } else if (st == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    js("window.ibsUpd&&ibsUpd('aborted')");
+                } else {
+                    String m = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
+                    js("window.ibsUpd&&ibsUpd('error'," + q("Installeren is niet gelukt" + (m != null ? " (" + m + ")" : "") + ".") + ")");
+                }
+            }
+        };
+        android.content.IntentFilter f = new android.content.IntentFilter(ACTION_INSTALL);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installReceiver, f, android.content.Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(installReceiver, f);
+    }
+
+    private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
+
+    private void installApk(File f) {
+        try {
+            android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams p = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            p.setAppPackageName(getPackageName());
+            int id = pi.createSession(p);
+            try (android.content.pm.PackageInstaller.Session s = pi.openSession(id)) {
+                try (InputStream in = new java.io.FileInputStream(f); java.io.OutputStream out = s.openWrite("ibstv.apk", 0, f.length())) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    s.fsync(out);
+                }
+                Intent i = new Intent(ACTION_INSTALL).setPackage(getPackageName());
+                int fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? android.app.PendingIntent.FLAG_MUTABLE : 0);
+                s.commit(android.app.PendingIntent.getBroadcast(this, id, i, fl).getIntentSender());
+            }
+        } catch (Exception e) {
+            js("window.ibsUpd&&ibsUpd('error'," + q("Installeren is niet gelukt: " + e.getMessage()) + ")");
+        }
+    }
+
     /** Voor JavaScript als window.IBSApp. */
     public final class AppBridge {
+        @android.webkit.JavascriptInterface public void updateCheck() {
+            new Thread(() -> {
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(UPDATE_JSON + "?t=" + System.currentTimeMillis()).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(20000); c.setUseCaches(false);
+                    if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    try (InputStream in = c.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0 && bo.size() < 65536) bo.write(buf, 0, n); }
+                    js("window.ibsUpd&&ibsUpd('info'," + q(bo.toString("UTF-8")) + ")");
+                } catch (Exception e) {
+                    js("window.ibsUpd&&ibsUpd('checkfail'," + q("Controleren op updates lukte niet. Controleer je internet.") + ")");
+                }
+            }).start();
+        }
+        @android.webkit.JavascriptInterface public void updateDownload(final String url, final String sha, final String sizeStr) {
+            updCancel = false;
+            new Thread(() -> {
+                File f = updFile();
+                try {
+                    if (url == null || !url.startsWith(UPDATE_PREFIX) || sha == null || sha.length() != 64) throw new Exception("Ongeldige update.");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                    if (c.getResponseCode() != 200) throw new Exception("Downloaden lukte niet (HTTP " + c.getResponseCode() + ").");
+                    long total = c.getContentLengthLong(); if (total <= 0) { try { total = Long.parseLong(sizeStr); } catch (Exception e) { total = 0; } }
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = c.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                        byte[] buf = new byte[65536]; long done = 0, last = 0; int n;
+                        while ((n = in.read(buf)) > 0) {
+                            if (updCancel) throw new InterruptedException();
+                            out.write(buf, 0, n); md.update(buf, 0, n); done += n;
+                            long now = android.os.SystemClock.uptimeMillis();
+                            if (now - last > 250) { last = now; js("window.ibsUpd&&ibsUpd('progress'," + done + "," + total + ")"); }
+                        }
+                    }
+                    if (!hex(md.digest()).equalsIgnoreCase(sha)) { f.delete(); throw new Exception("Het gedownloade bestand klopt niet. Probeer het opnieuw."); }
+                    js("window.ibsUpd&&ibsUpd('ready')");
+                } catch (InterruptedException e) {
+                    f.delete(); js("window.ibsUpd&&ibsUpd('cancelled')");
+                } catch (Exception e) {
+                    f.delete(); js("window.ibsUpd&&ibsUpd('error'," + q(e.getMessage() == null ? "Downloaden lukte niet." : e.getMessage()) + ")");
+                }
+            }).start();
+        }
+        @android.webkit.JavascriptInterface public void updateCancel() { updCancel = true; }
+        @android.webkit.JavascriptInterface public String updateInstall() {
+            final File f = updFile();
+            if (!f.exists()) return "missing";
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                    return "perm";
+                } catch (Exception e) { /* tv zonder dit scherm: gewoon proberen, Android vraagt het dan zelf */ }
+            }
+            new Thread(() -> installApk(f)).start();
+            return "ok";
+        }
         @android.webkit.JavascriptInterface public void stash(String json) {
             try {
                 java.io.FileOutputStream o = openFileOutput("migrate.json", MODE_PRIVATE);
@@ -442,6 +557,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { if (installReceiver != null) unregisterReceiver(installReceiver); } catch (Exception ignored) {}
         if (cast != null) cast.release();
         if (web != null) {
             if (player != null) player.destroy();

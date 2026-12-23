@@ -208,7 +208,21 @@ function serveStatic(res, root, rel) {
   });
 }
 
-function startServer({ root, ffmpeg, ports }) {
+// Bijwerken (alleen de Mac-app). Elk verzoek moet de sleutel van deze sessie meesturen, zodat geen andere website
+// op deze computer een update kan starten.
+function handleUpdate(req, res, u, update) {
+  const json = (code, o) => sendText(res, code, JSON.stringify(o), 'application/json');
+  if (!update || req.headers['x-ibs-key'] !== update.key) return json(403, { error: 'Niet toegestaan' });
+  const act = u.searchParams.get('a');
+  if (act === 'check') return update.check().then(r => json(200, r), e => json(502, { error: 'Controleren op updates lukte niet. Controleer je internet.' }));
+  if (act === 'download') { update.download(); return json(200, { ok: true }); }
+  if (act === 'status') return json(200, update.status());
+  if (act === 'cancel') { update.cancel(); return json(200, { ok: true }); }
+  if (act === 'apply') { try { update.apply(); return json(200, { ok: true }); } catch (e) { return json(409, { error: e.message }); } }
+  return json(400, { error: 'Onbekend' });
+}
+
+function startServer({ root, ffmpeg, ports, update }) {
   const server = http.createServer((req, res) => {
     let u;
     try { u = new URL(req.url, 'http://127.0.0.1'); } catch (e) { return sendText(res, 400, 'Ongeldig verzoek'); }
@@ -224,6 +238,8 @@ function startServer({ root, ffmpeg, ports }) {
         return handleConvert(res, url, u.searchParams, ffmpeg);
       case '/probe':
         return handleProbe(res, url, ffmpeg);
+      case '/__update':
+        return handleUpdate(req, res, u, update);
       default:
         return serveStatic(res, root, decodeURIComponent(u.pathname.slice(1)));
     }

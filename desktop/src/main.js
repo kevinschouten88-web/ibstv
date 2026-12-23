@@ -3,6 +3,8 @@ const { app, BrowserWindow, Menu, shell, screen, nativeTheme } = require('electr
 const path = require('path');
 const fs = require('fs');
 const { startServer } = require('./server');
+const updater = require('./updater');
+const UPDATE_KEY = require('crypto').randomBytes(18).toString('hex');
 
 // Vaste poorten: zo blijven login, favorieten en instellingen bewaard tussen sessies.
 const PORTS = [47863, 47864, 47865, 47866, 47867];
@@ -64,7 +66,12 @@ function saveBounds() {
 }
 
 async function createWindow() {
-  const port = await startServer({ root: __dirname, ffmpeg: ffmpegPath(), ports: PORTS });
+  const port = await startServer({ root: __dirname, ffmpeg: ffmpegPath(), ports: PORTS, update: {
+    key: UPDATE_KEY,
+    check: () => updater.check(app.getVersion()),
+    download: updater.download, status: updater.status, cancel: updater.cancel,
+    apply: () => updater.apply(() => app.quit())
+  } });
   baseUrl = `http://127.0.0.1:${port}/`;
   const b = loadBounds();
 
@@ -100,6 +107,8 @@ async function createWindow() {
       enableBlinkFeatures: 'AudioVideoTracks'
     }
   });
+  // Versie meegeven aan de speler (voor Over IBStv en updates)
+  win.webContents.setUserAgent(win.webContents.getUserAgent() + (process.platform === 'darwin' ? ' IBStvMac/' : ' IBStvPC/') + app.getVersion());
   if (b.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.on('close', saveBounds);
@@ -121,7 +130,7 @@ async function createWindow() {
     else if (input.key === 'F5') { win.webContents.reload(); e.preventDefault(); }
   });
 
-  await win.loadURL(baseUrl);
+  await win.loadURL(baseUrl + '?ibsk=' + UPDATE_KEY);
 }
 
 app.on('window-all-closed', () => app.quit());

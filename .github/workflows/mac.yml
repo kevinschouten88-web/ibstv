@@ -6,6 +6,7 @@ on:
       - 'app/**'
       - 'desktop/**'
       - '.github/workflows/mac.yml'
+      - 'updates/**'
   workflow_dispatch:
 
 permissions:
@@ -59,11 +60,15 @@ jobs:
           codesign --verify --deep --verbose=2 "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Programma\'s
           hdiutil create -volname IBStv -srcfolder dmg -ov -format UDZO "IBStv-Mac-${{ matrix.label }}.dmg"
+          # Voor de update-knop in de app: dezelfde app als zip (macOS-eigenschappen blijven behouden met ditto)
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "IBStv-Mac-${{ matrix.label }}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
           name: mac-${{ matrix.arch }}
-          path: desktop/IBStv-Mac-*.dmg
+          path: |
+            desktop/IBStv-Mac-*.dmg
+            desktop/IBStv-Mac-*.zip
 
   publish:
     needs: build
@@ -81,6 +86,19 @@ jobs:
         run: |
           ls -la out
           [ -n "$(ls out/*.dmg 2>/dev/null)" ] || { echo "Geen Mac-app gebouwd"; exit 1; }
+          python3 - <<'PY'
+          import json, hashlib, os
+          ver = json.load(open('desktop/src/package.json'))['version']
+          notes = json.load(open('updates/wat-is-nieuw.json')).get('mac', [])
+          base = 'https://github.com/kevinschouten88-web/ibstv/releases/download/mac-latest/'
+          assets = {}
+          for arch, label in (('arm64', 'Apple-chip'), ('x64', 'Intel')):
+              z = f'out/IBStv-Mac-{label}.zip'
+              if os.path.exists(z):
+                  assets[arch] = {'url': base + os.path.basename(z), 'size': os.path.getsize(z), 'sha256': hashlib.sha256(open(z, 'rb').read()).hexdigest()}
+          json.dump({'version': ver, 'notes': notes, 'assets': assets}, open('out/version.json', 'w'), ensure_ascii=False, indent=1)
+          PY
+          cat out/version.json
           gh release delete mac-latest -y --cleanup-tag || true
-          gh release create mac-latest out/*.dmg --title "IBStv voor Mac" \
+          gh release create mac-latest out/*.dmg out/*.zip out/version.json --title "IBStv voor Mac" \
             --notes "Nieuwste Mac-versie. Apple-chip (M1, M2, M3, M4) of Intel. Eerste keer openen: zie de uitleg in de README." --latest=false

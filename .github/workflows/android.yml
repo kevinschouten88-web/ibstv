@@ -11,6 +11,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      VERSION_NAME: '1.5.2'   # nieuwe versie = dit verhogen (en VERSION in MainActivity.java)
     steps:
       - uses: actions/checkout@v4
 
@@ -52,7 +54,6 @@ jobs:
         env:
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
           UPLOAD_KEY_ALIAS: upload
-          VERSION_NAME: '1.5.1'
         run: |
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))   # moet bij elke versie hoger worden
           gradle --no-daemon bundleRelease assembleRelease
@@ -62,6 +63,17 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/bundle/release/*.aab out/IBStv-GooglePlay.aab
           cp android/app/build/outputs/apk/release/*.apk out/IBStv-Android.apk
+          # Voor de update-knop in de app: versie, wat is nieuw en het controlegetal van de APK
+          python3 - <<'PY'
+          import json, hashlib, os
+          apk = 'out/IBStv-Android.apk'
+          notes = json.load(open('updates/wat-is-nieuw.json')).get('android', [])
+          json.dump({'version': os.environ['VERSION_NAME'], 'code': 100 + int(os.environ['GITHUB_RUN_NUMBER']), 'notes': notes,
+                     'apk': {'url': 'https://github.com/kevinschouten88-web/ibstv/releases/download/android-latest/IBStv-Android.apk',
+                             'size': os.path.getsize(apk), 'sha256': hashlib.sha256(open(apk, 'rb').read()).hexdigest()}},
+                    open('out/version.json', 'w'), ensure_ascii=False, indent=1)
+          PY
+          cat out/version.json
           ls -l out
 
       - uses: actions/upload-artifact@v4
@@ -75,5 +87,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-latest -y --cleanup-tag || true
-          gh release create android-latest out/IBStv-GooglePlay.aab out/IBStv-Android.apk --title "IBStv voor Android" \
+          gh release create android-latest out/IBStv-GooglePlay.aab out/IBStv-Android.apk out/version.json --title "IBStv voor Android" \
             --notes "IBStv-GooglePlay.aab is voor de Play Console. IBStv-Android.apk kun je zelf installeren op een telefoon of Google TV."
