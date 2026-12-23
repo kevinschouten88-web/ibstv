@@ -72,7 +72,8 @@ jobs:
 
   publish:
     needs: build
-    if: always()
+    # Alleen klaarzetten als beide versies (Apple-chip en Intel) gelukt zijn, anders verdwijnt er een uit de downloads
+    if: success()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
